@@ -16,7 +16,9 @@ import Check.Network as Net
 
 module _ {N : ℕ} where
   open Gph N public
-    using (WBGraph; buildG; wb-of; sync-of; typecheck; typecheckSession)
+    using ( WBGraph; buildG; wb-of; sync-of; basic-of; typecheck
+          ; typecheckSession )
   open Net N public
     using ( WBNet; base; _∥_; _⨾_
-          ; netWB; netSync; wb-net; sync-net; typecheckNet; typecheckSessionNet )
+          ; netWB; netSync; wb-net; sync-net; basic-net; typecheckNet
+          ; typecheckSessionNet )

@@ -22,21 +22,22 @@ open import Relation.Binary.PropositionalEquality
 
 open import Utils.Vec using (sum/map-update<)
 open import Definitions.Expr
-open import Definitions.Behav using (BTheory; WellBehaved; Synchronous)
+open import Definitions.Behav
+  using (BTheory; WellBehaved; Synchronous; Basic)
 import Definitions.Proc as A
 import Safety.Preservation as Views
 
 module Safety.Termination
   {N : ℕ} {B : BTheory N} (wb : WellBehaved B) (sync : Synchronous B)
-  {K : ℕ} (Ρ : A.Assignment N K)
-  (wbL   : ∀ j → WellBehaved (Views.Local wb sync Ρ j))
+  (basic : Basic B) {K : ℕ} (Ρ : A.Assignment N K)
+  (wbL   : ∀ j → WellBehaved (Views.Local wb sync basic Ρ j))
   where
 
   open import Definitions.Proc N
   open import Safety.Depth N
   open A.Assignment Ρ
   open A.Over N Ρ
-  open Views wb sync Ρ using (module Typed)
+  open Views wb sync basic Ρ using (module Typed)
   open Typed wbL
 
   τ-depth/processes : Session → ℕ

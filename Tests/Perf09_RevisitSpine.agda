@@ -56,7 +56,7 @@ g =
 wbg : WBGraph {N = 3}
 wbg = buildG g {p = tt}
 
-open import Safety (wb-of wbg) (sync-of wbg) using (⊢ᵛ[_]_∶_)
+open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢ᵛ[_]_∶_)
 
 -- C waits for A's message — deliverable only through the revisiting spine
 p : Proc 0 0

@@ -38,7 +38,7 @@ module MinimalGraph where
   wbg : WBGraph {N = 1}
   wbg = buildG end
 
-  open import Safety (wb-of wbg) (sync-of wbg) using (⊢ᵛ[_]_∶_)
+  open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢ᵛ[_]_∶_)
 
   wtd : Dec (⊢ᵛ[ ⁅ A ⁆ ] (rec X · X) ∶ initial (proj₁ wbg))
   wtd = typecheck wbg ⁅ A ⁆ (rec X · X)
@@ -61,7 +61,7 @@ module Size2Linear where
   wbg : WBGraph {N = 2}
   wbg = buildG (A ⟶ ⁅ B ⁆ # bit < s/bool > ∙ end)
 
-  open import Safety (wb-of wbg) (sync-of wbg) using (⊢ᵛ[_]_∶_)
+  open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢ᵛ[_]_∶_)
 
   wtd : Dec (⊢ᵛ[ ⁅ A ⁆ ] (rec X · X) ∶ initial (proj₁ wbg))
   wtd = typecheck wbg ⁅ A ⁆ (rec X · X)
@@ -86,7 +86,7 @@ module Size3Linear where
   wbg : WBGraph {N = 3}
   wbg = buildG (A ⟶ ⁅ B ⁆ # bit < s/bool > ∙ B ⟶ ⁅ C ⁆ # bit < s/bool > ∙ end)
 
-  open import Safety (wb-of wbg) (sync-of wbg) using (⊢ᵛ[_]_∶_)
+  open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢ᵛ[_]_∶_)
 
   wtdA : Dec (⊢ᵛ[ ⁅ A ⁆ ] (rec X · X) ∶ initial (proj₁ wbg))
   wtdA = typecheck wbg ⁅ A ⁆ (rec X · X)
@@ -117,7 +117,7 @@ module Size2LinearUninvolved where
   wbg : WBGraph {N = 3}
   wbg = buildG (A ⟶ ⁅ B ⁆ # bit < s/bool > ∙ end)
 
-  open import Safety (wb-of wbg) (sync-of wbg) using (⊢ᵛ[_]_∶_)
+  open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢ᵛ[_]_∶_)
 
   wtd : Dec (⊢ᵛ[ ⁅ C ⁆ ] (rec X · X) ∶ initial (proj₁ wbg))
   wtd = typecheck wbg ⁅ C ⁆ (rec X · X)
@@ -150,7 +150,7 @@ module Size2Choice where
   wbg : WBGraph {N = 2}
   wbg = buildG round {p = tt}
 
-  open import Safety (wb-of wbg) (sync-of wbg) using (⊢ᵛ[_]_∶_)
+  open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢ᵛ[_]_∶_)
 
   wtd : Dec (⊢ᵛ[ ⁅ A ⁆ ] (rec X · X) ∶ initial (proj₁ wbg))
   wtd = typecheck wbg ⁅ A ⁆ (rec X · X)
@@ -185,7 +185,7 @@ module Size3Choice where
   wbg : WBGraph {N = 3}
   wbg = buildG round {p = tt}
 
-  open import Safety (wb-of wbg) (sync-of wbg) using (⊢ᵛ[_]_∶_)
+  open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢ᵛ[_]_∶_)
 
   wtd : Dec (⊢ᵛ[ ⁅ A ⁆ ] (rec X · X) ∶ initial (proj₁ wbg))
   wtd = typecheck wbg ⁅ A ⁆ (rec X · X)

@@ -24,14 +24,15 @@ open import Data.Fin.Properties using (punchIn-punchOut)
 open import Definitions.Typing.Declarative
 open import Utils.Family using (_∋_↦_; here; there)
 
-module Definitions.Typing.Substitution {N : ℕ}{B : BTheory N}(wb : WellBehaved B) where
+module Definitions.Typing.Substitution
+  {N : ℕ}{B : BTheory N}(wb : WellBehaved B)(⋄⊆ : Basic⋄ B) where
   private
     module M = MPST wb
   open M
   open M.Subst
   open import Definitions.Typing.Properties wb using (td/≐; ≐ᵛ-refl)
   open import Definitions.Typing.Alg wb using (_⊢at_∶_)
-  open import Definitions.Typing.AlgNorm wb using (td⇒at)
+  open import Definitions.Typing.AlgNorm wb ⋄⊆ using (td⇒at)
   open import Definitions.Typing.AlgDeclarative wb using (at⇒typing)
 
   private

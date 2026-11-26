@@ -20,6 +20,9 @@ import Definitions.Actions as Actions
 module Definitions.Transfer
   {N : ℕ} {X : Set}
   (_⟶₁_ _⟶₂_ : X → Actions.Action N → X → Set)
+  (_∥₁_ _∥₂_ _⋄_ : Actions.Action N → Actions.Action N → Set)
+  (∥⊆⋄₁ : ∀ {α β} → α ∥₁ β → α ⋄ β)
+  (∥⊆⋄₂ : ∀ {α β} → α ∥₂ β → α ⋄ β)
   (to   : ∀ {G α G′} → _⟶₁_ G α G′ → _⟶₂_ G α G′)
   (from : ∀ {G α G′} → _⟶₂_ G α G′ → _⟶₁_ G α G′)
   where
@@ -29,8 +32,12 @@ module Definitions.Transfer
   open import Definitions.Proc N using (Proc)
 
   T₁ T₂ : BTheory N
-  T₁ = record { Behav = X ; _-<_>->_ = _⟶₁_ }
-  T₂ = record { Behav = X ; _-<_>->_ = _⟶₂_ }
+  T₁ = record
+    { Behav = X ; _-<_>->_ = _⟶₁_ ; _∥_ = _∥₁_ ; _⋄_ = _⋄_
+    ; ∥⊆⋄ = ∥⊆⋄₁ }
+  T₂ = record
+    { Behav = X ; _-<_>->_ = _⟶₂_ ; _∥_ = _∥₂_ ; _⋄_ = _⋄_
+    ; ∥⊆⋄ = ∥⊆⋄₂ }
 
   module B₁ = BTheory T₁
   module B₂ = BTheory T₂
@@ -79,14 +86,13 @@ module Definitions.Transfer
 
   wb⇒ : WellBehaved T₁ → WellBehaved T₂
   wb⇒ wb = record
-    { recv-overlap       = λ g g′ → recv-overlap (from g) (from g′)
-    ; step-deterministic = λ g g′ → ~⇒ (step-deterministic (from g) (from g′))
-    ; step-sort-det      = λ g g′ → step-sort-det (from g) (from g′)
-    ; no-new-branch/step = λ gβ apart gγ gγ′ ceq →
-        let _ , g = no-new-branch/step (from gβ) apart (from gγ) (from gγ′) ceq
+    { choice       = λ g g′ → choice (from g) (from g′)
+    ; determinism = λ g g′ → ~⇒ (determinism (from g) (from g′))
+    ; labels = λ gβ gγ′ ind gγ ceq →
+        let _ , g = labels (from gβ) (from gγ′) ind (from gγ) ceq
         in _ , to g
-    ; step-diamond = λ g g′ ind →
-        let _ , _ , gX , gY , X~Y = step-diamond (from g) (from g′) ind
+    ; diamond = λ g g′ ind →
+        let _ , _ , gX , gY , X~Y = diamond (from g) (from g′) ind
         in _ , _ , to gX , to gY , ~⇒ X~Y
     }
     where open WellBehaved wb

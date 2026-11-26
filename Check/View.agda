@@ -18,6 +18,7 @@ import Check.TypeCheck
 module Check.View (N : ℕ) where
 
   open import Definitions.Common N using (PartSet)
+  open import Definitions.Actions N using (_∥ᵇ_; _⋄ᵇ_; ∥ᵇ⇒⋄ᵇ)
   open import Definitions.Graph.Core N
   open import Definitions.Graph.Decision N using (wellBehaved?)
   open import Definitions.Graph.View N using (viewGraph; view⇒; view⇐)
@@ -33,9 +34,11 @@ module Check.View (N : ℕ) where
 
       -- The graph to the view, and back.
       module ⇒V =
-        Transfer (_-<_>->_ {VG}) (V._-<_>->ᵛ_ Ps) (view⇒ G Ps) (view⇐ G Ps)
+        Transfer (_-<_>->_ {VG}) (V._-<_>->ᵛ_ Ps) _∥ᵇ_ (V._∥ᵛ_ Ps) _⋄ᵇ_
+          ∥ᵇ⇒⋄ᵇ (V.∥⊆⋄ᵛ Ps) (view⇒ G Ps) (view⇐ G Ps)
       module V⇒ =
-        Transfer (V._-<_>->ᵛ_ Ps) (_-<_>->_ {VG}) (view⇐ G Ps) (view⇒ G Ps)
+        Transfer (V._-<_>->ᵛ_ Ps) (_-<_>->_ {VG}) (V._∥ᵛ_ Ps) _∥ᵇ_ _⋄ᵇ_
+          (V.∥⊆⋄ᵛ Ps) ∥ᵇ⇒⋄ᵇ (view⇐ G Ps) (view⇒ G Ps)
 
       balG = V⇒.bal⇒ (V.balanced/view Ps (Synchronous.bal sync))
 

@@ -57,7 +57,8 @@ wbg = buildG round {p = tt}
 
 s₀ = initial (proj₁ wbg)
 
-open import Safety (wb-of wbg) (sync-of wbg) using (⊢ᵛ[_]_∶_; ⊢s[_]_∶_; safety; module Global)
+open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg)
+  using (⊢ᵛ[_]_∶_; ⊢s[_]_∶_; safety; module Global)
 
 -- the well-typed reference: `C` receives `B`'s (2-ary) forward, then ends
 p/C-good : Proc 0 0

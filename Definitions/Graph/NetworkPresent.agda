@@ -79,21 +79,19 @@ module Definitions.Graph.NetworkPresent (N : ℕ) where
       WellBehaved (graphTheory PG)
       → WellBehaved (netTheory n)
     pres→net W = record
-      { recv-overlap = λ st₁ st₂ →
-          WG.recv-overlap (step⇒pres n st₁) (step⇒pres n st₂)
-      ; step-deterministic = λ {_} {_} {t₁} {t₂} st₁ st₂ →
+      { choice = λ st₁ st₂ →
+          WG.choice (step⇒pres n st₁) (step⇒pres n st₂)
+      ; determinism = λ {_} {_} {t₁} {t₂} st₁ st₂ →
           ~G→N/eq {i = nix n t₁} {j = nix n t₂} (nst-nix n t₁) (nst-nix n t₂)
-            (WG.step-deterministic (step⇒pres n st₁) (step⇒pres n st₂))
-      ; step-sort-det = λ st₁ st₂ →
-          WG.step-sort-det (step⇒pres n st₁) (step⇒pres n st₂)
-      ; no-new-branch/step = λ {G} st idle stᵢ stⱼ′ ceq →
+            (WG.determinism (step⇒pres n st₁) (step⇒pres n st₂))
+      ; labels = λ {G} st stⱼ′ idle stᵢ ceq →
           let Gⱼ , grⱼ =
-                WG.no-new-branch/step (step⇒pres n st) idle
-                  (step⇒pres n stᵢ) (step⇒pres n stⱼ′) ceq
+                WG.labels (step⇒pres n st) (step⇒pres n stⱼ′)
+                  idle (step⇒pres n stᵢ) ceq
           in nst n Gⱼ , stepGN' {s = G} grⱼ
-      ; step-diamond = λ {G} {α} {G₁} {α′} {G₂} st₁ st₂ ind →
+      ; diamond = λ {G} {α} {G₁} {α′} {G₂} st₁ st₂ ind →
           let k₁ , k₂ , gr₁ , gr₂ , rel =
-                WG.step-diamond (step⇒pres n st₁) (step⇒pres n st₂) ind
+                WG.diamond (step⇒pres n st₁) (step⇒pres n st₂) ind
           in nst n k₁ , nst n k₂ , stepGN' {s = G₁} gr₁ , stepGN' {s = G₂} gr₂
            , ~G→N {i = k₁} {j = k₂} rel
       }
@@ -103,21 +101,19 @@ module Definitions.Graph.NetworkPresent (N : ℕ) where
       WellBehaved (netTheory n)
       → WellBehaved (graphTheory PG)
     net→pres W = record
-      { recv-overlap = λ st₁ st₂ →
-          WN.recv-overlap (pres⇒step n st₁) (pres⇒step n st₂)
-      ; step-deterministic = λ {_} {_} {i₁} {i₂} st₁ st₂ →
+      { choice = λ st₁ st₂ →
+          WN.choice (pres⇒step n st₁) (pres⇒step n st₂)
+      ; determinism = λ {_} {_} {i₁} {i₂} st₁ st₂ →
           ~N→G/eq {s = nst n i₁} {t = nst n i₂} (nix-nst n i₁) (nix-nst n i₂)
-            (WN.step-deterministic (pres⇒step n st₁) (pres⇒step n st₂))
-      ; step-sort-det = λ st₁ st₂ →
-          WN.step-sort-det (pres⇒step n st₁) (pres⇒step n st₂)
-      ; no-new-branch/step = λ {i} st idle stᵢ stⱼ′ ceq →
+            (WN.determinism (pres⇒step n st₁) (pres⇒step n st₂))
+      ; labels = λ {i} st stⱼ′ idle stᵢ ceq →
           let tⱼ , stⱼ =
-                WN.no-new-branch/step (pres⇒step n st) idle
-                  (pres⇒step n stᵢ) (pres⇒step n stⱼ′) ceq
+                WN.labels (pres⇒step n st) (pres⇒step n stⱼ′)
+                  idle (pres⇒step n stᵢ) ceq
           in nix n tⱼ , stepNG' {i = i} stⱼ
-      ; step-diamond = λ {i} {α} {i₁} {α′} {i₂} st₁ st₂ ind →
+      ; diamond = λ {i} {α} {i₁} {α′} {i₂} st₁ st₂ ind →
           let v , w , stA , stB , rel =
-                WN.step-diamond (pres⇒step n st₁) (pres⇒step n st₂) ind
+                WN.diamond (pres⇒step n st₁) (pres⇒step n st₂) ind
           in nix n v , nix n w , stepNG' {i = i₁} stA , stepNG' {i = i₂} stB
            , ~N→G {s = v} {t = w} rel
       }
@@ -128,9 +124,9 @@ module Definitions.Graph.NetworkPresent (N : ℕ) where
       → Synchronous (netTheory n)
     pres→netSync S = record
       { balanced = λ st → SG.balanced (step⇒pres n st)
-      ; no-new-comm/step = λ {G} st idle stγ →
+      ; communications = λ {G} st stγ idle →
           let Gγ′ , grγ =
-                SG.no-new-comm/step (step⇒pres n st) idle (step⇒pres n stγ)
+                SG.communications (step⇒pres n st) (step⇒pres n stγ) idle
           in nst n Gγ′ , stepGN' {s = G} grγ
       }
       where module SG = Synchronous S
@@ -140,9 +136,9 @@ module Definitions.Graph.NetworkPresent (N : ℕ) where
       → Synchronous (graphTheory PG)
     net→presSync S = record
       { balanced = λ st → SN.balanced (pres⇒step n st)
-      ; no-new-comm/step = λ {i} st idle stγ →
+      ; communications = λ {i} st stγ idle →
           let tγ , stγ′ =
-                SN.no-new-comm/step (pres⇒step n st) idle (pres⇒step n stγ)
+                SN.communications (pres⇒step n st) (pres⇒step n stγ) idle
           in nix n tγ , stepNG' {i = i} stγ′
       }
       where module SN = Synchronous S

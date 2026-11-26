@@ -22,10 +22,12 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_; yes; no)
 
-open import Definitions.Behav using (BTheory; WellBehaved; Synchronous)
+open import Definitions.Behav
+  using (BTheory; WellBehaved; Synchronous; Basic)
 
 module Definitions.View.Lemmas
   {N : ℕ} (B : BTheory N) (wb : WellBehaved B) (sync : Synchronous B)
+  (basic : Basic B)
   where
 
   open import Definitions.Common N
@@ -35,6 +37,7 @@ module Definitions.View.Lemmas
   open BTheory B
   open WellBehaved wb
   open Synchronous sync
+  open Basic basic
 
   -- ══════════════════════════════════════════════════════════════════
   --  Senders
@@ -82,33 +85,31 @@ module Definitions.View.Lemmas
   --  Commuting steps of disjoint blocks
   -- ══════════════════════════════════════════════════════════════════
 
-  -- Nobody takes part in both.
-  Apart : Action → Action → Set
-  Apart a b = ∀ Z → Z ∈α b → Z ∉α a
+  -- Consecutive steps sharing no participant are basic-∥urrent: the
+  -- second has a sender, so they differ.
+  apart⇒∥ᵇ : ∀ {u v a b} → u -< b >-> v → Apart a b → a ∥ᵇ b
+  apart⇒∥ᵇ {b = b} grb apart =
+    (λ { refl → actor grb λ Z Z∈ → apart Z Z∈ Z∈ }) , apart
+    where
+      actor : ∀ {u v} → u -< b >-> v → (∀ Z → Z ∈α b → ⊥) → ⊥
+      actor gr none with balanced gr
+      ... | P , Qs , c , _ , _ , refl = none P (_ , ev-sender {P} {Qs} {c})
 
   -- `b` after `a`, where they share no participant: `b` was available
-  -- before `a` (`no-new-comm/step`), and the two commute up to `~`.
-  swap :
+  -- before `a` (`communications`), and the two commute up to `~` (`diamond`,
+  -- as concurrent steps are independent).
+  reorder :
     ∀ {G X Y a b}
     → G -< a >-> X → X -< b >-> Y → Apart a b
     → ∃[ X′ ] ∃[ Y′ ] G -< b >-> X′ × X′ -< a >-> Y′ × Y′ ~ Y
-  swap {a = a} {b} gra grb apart
-    with no-new-comm/step gra apart grb
+  reorder {a = a} {b} gra grb apart
+    with communications gra grb (basic-∥ a b (apart⇒∥ᵇ grb apart))
   ... | X′ , grb′
-    with step-diamond gra grb′ ind
-    where
-      ind : a ⋄ b
-      ind =
-        (λ { refl → actor grb λ Z Z∈ → apart Z Z∈ Z∈ })
-        , (λ Q rQ Q∈b → apart Q Q∈b (Recv→∈α {a} {Q} rQ))
-        , (λ Q rQ → apart Q (Recv→∈α {b} {Q} rQ))
-        where
-          actor : ∀ {u v} → u -< b >-> v → (∀ Z → Z ∈α b → ⊥) → ⊥
-          actor gr none with balanced gr
-          ... | P , Qs , c , _ , _ , refl = none P (_ , ev-sender {P} {Qs} {c})
+    with diamond gra grb′
+           (∥⊆⋄ (basic-∥ a b (apart⇒∥ᵇ grb apart)))
   ... | X₂ , Y′ , grb″ , gra′ , X₂~Y′ =
     X′ , Y′ , grb′ , gra′
-    , ~trans (~sym X₂~Y′) (~sym (step-deterministic grb grb″))
+    , ~trans (~sym X₂~Y′) (~sym (determinism grb grb″))
 
   -- `a`, then a run sharing no participant with it: the run first.
   push-aux :
@@ -119,7 +120,7 @@ module Definitions.View.Lemmas
   push-aux gra X′~X (tr/step grb tr) (apart ∷ aparts)
     with ~R X′~X grb
   ... | Y₁ , grb₁ , Y₁~Y
-    with swap gra grb₁ apart
+    with reorder gra grb₁ apart
   ... | X″ , Y′ , grb′ , gra′ , Y′~Y₁
     with push-aux gra′ (~trans Y′~Y₁ Y₁~Y) tr aparts
   ... | H₀ , H′ , tr′ , gra″ , H′~H =
@@ -234,11 +235,12 @@ module Definitions.View.Lemmas
           → ∃[ G₁ ] ∃[ G′ ] Star τ⟨ α ⟩ G G₁ × G₁ -< α >-> G′
         pull grβ u′~u ε grα =
           let _ , grα′ , _ = ~R u′~u grα
-          in _ , _ , ε , proj₂ (no-new-comm/step grβ apart/α grα′)
+              i = basic-∥ β α (apart⇒∥ᵇ grα′ apart/α)
+          in _ , _ , ε , proj₂ (communications grβ grα′ i)
         pull grβ u′~u ((γ , grγ , X , X∈α , int) ◅ τs) grα =
           let _ , grγ′ , v′~v = ~R u′~u grγ
               _ , _ , grγG , grβ′ , Y′~v′ =
-                swap grβ grγ′
+                reorder grβ grγ′
                   (λ Z Z∈γ Z∈β → apart X X∈α (Z , int Z Z∈γ , Z∈β))
               G₁ , G′ , τs′ , grα′ = pull grβ′ (~trans Y′~v′ v′~v) τs grα
           in G₁ , G′ , (γ , grγG , X , X∈α , int) ◅ τs′ , grα′

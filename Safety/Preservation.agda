@@ -33,7 +33,8 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable using (_×?_)
 
 open import Definitions.Expr
-open import Definitions.Behav using (BTheory; WellBehaved; Balanced; Synchronous)
+open import Definitions.Behav
+  using (BTheory; WellBehaved; Balanced; Synchronous; Basic)
 open import Definitions.Typing.Declarative using (module MPST)
 import Definitions.Typing.Alg as Alg
 import Definitions.Proc as A
@@ -41,7 +42,7 @@ open import Utils.Family using (_∋_↦_; ∋-functional)
 
 module Safety.Preservation
   {N : ℕ} {B : BTheory N} (wb : WellBehaved B) (sync : Synchronous B)
-  {K : ℕ} (Ρ : A.Assignment N K)
+  (basic : Basic B) {K : ℕ} (Ρ : A.Assignment N K)
   where
 
   open import Definitions.Common N
@@ -50,7 +51,7 @@ module Safety.Preservation
     using ( Proc; NProc; _◂_; unfold/proc; module Subst
           ; _⇒_!_<_>∙_; _⇐_？·_; letp_in′_; ifp_then_else_; rec; MessageGuarded )
   open import Definitions.View B
-  open import Definitions.View.Lemmas B wb sync
+  open import Definitions.View.Lemmas B wb sync basic
   open BTheory B
   open A.Assignment Ρ
   open A.Over N Ρ
@@ -90,6 +91,7 @@ module Safety.Preservation
         using ( at/send-inv; at/recv-inv; at/let-inv; at/if-inv
               ; at/rec-guarded; waitLeaf; Wait; Dom )
       open import Definitions.Typing.Substitution (wbL j)
+        (Basic.basic-⋄ basic)
         using (at/subst-expr; at/rec/unfold; at/unskip)
       open import Definitions.Behav using (module BTheory)
 
@@ -204,7 +206,7 @@ module Safety.Preservation
           ... | (_ , foc) , _ , _ , _ , _ , (α′ , eq , vα′) =
             P∉β
               (comm-∈α {α′} {β} {P}
-                (WellBehaved.recv-overlap (wbL j) vα′ vβ (_ , _ , eq)
+                (WellBehaved.choice (wbL j) vα′ vβ (_ , _ , eq)
                   (foc ε vβ own))
                 (Balanced.recv-sender (balL j) vα′ eq))
 

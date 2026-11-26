@@ -56,7 +56,7 @@ open import Definitions.Typing.Declarative
 open import Utils.Family using (_∋_↦_; here; there; ∋-functional)
 
 module Definitions.Typing.AlgNorm
-  {N : ℕ}{B : BTheory N}(wb : WellBehaved B) where
+  {N : ℕ}{B : BTheory N}(wb : WellBehaved B)(⋄⊆ : Basic⋄ B) where
 
   open MPST wb
 
@@ -251,7 +251,7 @@ module Definitions.Typing.AlgNorm
     sendL/adv :
       ∀ {P Q Qs}{i : ℕ}{S}{Pr} → Advances P (SendL P Q Qs i S Pr)
     sendL/adv {P = P} (fi@(Q∈ , _) , _ , (α , eq , gr) , td) grα P∉α
-      with skip/advance {P = P} (skip/one {P = P} grα P∉α) gr
+      with skip/advance ⋄⊆ {P = P} (skip/one {P = P} grα P∉α) gr
              (_ , Q∈ , _ , eq)
     ... | _ , gr′ , _ , tr , Z~ =
       first-in/skip fi (skip/one {P = P} grα P∉α) , _ , (α , eq , gr′)
@@ -283,16 +283,16 @@ module Definitions.Typing.AlgNorm
       ∀ {n P Q R}{Br : Vec (Maybe (Proc (suc γ) δ)) n}
       → Advances Q (RecvL P Q R Br)
     recvL/adv {Q = Q} (fi@(R∈ , _) , (P∉ , ℓ , U , _ , (α , eq , gr)) , k) grα Q∉α
-      with skip/advance {P = Q} (skip/one {P = Q} grα Q∉α) gr
+      with skip/advance ⋄⊆ {P = Q} (skip/one {P = Q} grα Q∉α) gr
              (_ , R∈ , _ , eq)
     ... | _ , gr′ , _ =
       first-in/skip fi (skip/one {P = Q} grα Q∉α)
       , (P∉ , ℓ , U , _ , (α , eq , gr′)) ,
       λ { (α″ , eq″ , gr″) →
           let tr  = skip/one {P = Q} grα Q∉α
-              ceq = recv/same-comm tr R∈ gr (_ , _ , eq) gr″ (_ , _ , eq″)
+              ceq = recv/same-comm ⋄⊆ tr R∈ gr (_ , _ , eq) gr″ (_ , _ , eq″)
               _ , gr₀ , _ , tr₀ , H~ =
-                branch/before tr R∈ (_ , _ , eq) gr gr″ ceq
+                branch/before ⋄⊆ tr R∈ (_ , _ , eq) gr gr″ ceq
               Pr , br , td = k (α″ , eq″ , gr₀)
           in Pr , br , typ/unskip td tr₀ H~ }
 
@@ -330,7 +330,7 @@ module Definitions.Typing.AlgNorm
     sendE/adv :
       ∀ {P Q Qs}{i : ℕ}{E}{Pr} → Advances P (SendE P Q Qs i E Pr)
     sendE/adv {P = P} (Q∈ , S , _ , etd , (α , eq , gr) , td) grα P∉α
-      with skip/advance {P = P} (skip/one {P = P} grα P∉α) gr
+      with skip/advance ⋄⊆ {P = P} (skip/one {P = P} grα P∉α) gr
              (_ , Q∈ , _ , eq)
     ... | _ , gr′ , _ , tr , Z~ =
       Q∈ , S , _ , etd , (α , eq , gr′) , typ/unskip td tr Z~
@@ -584,7 +584,7 @@ module Definitions.Typing.AlgNorm
                (idle⇒unskip run))
     ... | _ , _ , (α′ , eq′ , gr′) , td′
       with send-det gr gr′ eq eq′
-    ...   | refl = typ/closed (step-deterministic gr′ gr) td′
+    ...   | refl = typ/closed (determinism gr′ gr) td′
 
     mutual
 

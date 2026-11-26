@@ -37,7 +37,7 @@ open import Definitions.Behav using (BTheory)
 
 module Definitions.Graph.Network (N : ℕ) where
 
-  open import Definitions.Actions N using (Action)
+  open import Definitions.Actions N using (Action; _∥ᵇ_; _⋄ᵇ_; ∥ᵇ⇒⋄ᵇ)
   open import Definitions.Graph.Action N using (_≟Action_)
   open import Definitions.Graph.Core N
     using (Graph; graph; edges; listed⇒step; step⇒listed)
@@ -152,6 +152,9 @@ module Definitions.Graph.Network (N : ℕ) where
   netTheory : Net → BTheory N
   netTheory n .BTheory.Behav = NState n
   netTheory n .BTheory._-<_>->_ = NStep n
+  netTheory n .BTheory._∥_ = _∥ᵇ_
+  netTheory n .BTheory._⋄_ = _⋄ᵇ_
+  netTheory n .BTheory.∥⊆⋄ = ∥ᵇ⇒⋄ᵇ
 
   nlisted⇒step :
     ∀ n {s α t} → (α , t) ∈ nedges n s → NStep n s α t

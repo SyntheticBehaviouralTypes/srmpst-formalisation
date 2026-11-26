@@ -50,7 +50,8 @@ module NonRecursive where
 
   s₀ = initial (proj₁ wbg)
 
-  open import Safety (wb-of wbg) (sync-of wbg) using (⊢s[_]_∶_; safety; module Global)
+  open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg)
+    using (⊢s[_]_∶_; safety; module Global)
 
   -- {A} {B}
   module A∣B where
@@ -99,7 +100,8 @@ module Recursive where
 
   s₀ = initial (proj₁ wbg)
 
-  open import Safety (wb-of wbg) (sync-of wbg) using (⊢s[_]_∶_; safety; module Global)
+  open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg)
+    using (⊢s[_]_∶_; safety; module Global)
 
   -- {A} {B}
   module A∣B where

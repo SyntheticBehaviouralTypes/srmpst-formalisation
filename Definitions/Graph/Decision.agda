@@ -9,8 +9,6 @@ open Pairs using (AllPairs)
 import Data.List.Relation.Unary.Any as Any
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_)
-open import Data.Maybe using (just; nothing)
-open import Data.Unit using (tt)
 open import Function.Bundles using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (Dec)
@@ -46,22 +44,22 @@ module Definitions.Graph.Decision (N : ℕ) where
     → Available α xs
   listed⇒available member = lose member refl
 
-  deterministic/complete :
+  determinism/complete :
     ∀ {G}
     → BisimulationCorrect G
     → WellBehaved (graphTheory G)
     → ∀ s → AllPairs (SameTarget G) (edges G s)
-  deterministic/complete {G} correct well-behaved s =
-    allPairs/tabulate deterministic-pair
+  determinism/complete {G} correct well-behaved s =
+    allPairs/tabulate determinism-pair
     where
-      deterministic-pair :
+      determinism-pair :
         ∀ {α α′ t t′}
         → (α , t) ∈ edges G s
         → (α′ , t′) ∈ edges G s
         → SameTarget G (α , t) (α′ , t′)
-      deterministic-pair left right refl =
+      determinism-pair left right refl =
         Equivalence.from correct
-          (WellBehaved.step-deterministic well-behaved
+          (WellBehaved.determinism well-behaved
             (listed⇒step left)
             (listed⇒step right))
 
@@ -77,92 +75,60 @@ module Definitions.Graph.Decision (N : ℕ) where
       r (listed⇒step left) (listed⇒step right)
       , r (listed⇒step right) (listed⇒step left)
 
-  recv/complete :
+  choice/complete :
     ∀ {G}
     → WellBehaved (graphTheory G)
     → ∀ s → AllPairs (Both RecvCoherent) (edges G s)
-  recv/complete {G} well-behaved s =
+  choice/complete {G} well-behaved s =
     pairs/complete {G = G} s λ gr gr′ Q rQ inc →
-      WellBehaved.recv-overlap well-behaved {Q = Q} gr gr′ rQ inc
+      WellBehaved.choice well-behaved {Q = Q} gr gr′ rQ inc
 
-  -- `AgreeOn F` for two steps out of `s`, from `F` on each pair of
-  -- same-sender receives.
-  agreeOn/complete :
-    ∀ {G}{F : Choice → Choice → Set} s
-    → (∀ {α α′ t t′ Q P} c c′
-       → _-<_>->_ {G} s α t → _-<_>->_ {G} s α′ t′
-       → ev α Q ≡ just ((？ P) # c) → ev α′ Q ≡ just ((？ P) # c′)
-       → F c c′)
-    → AllPairs (Both (SameOn F)) (edges G s)
-  agreeOn/complete {G} {F} s f = pairs/complete {G = G} s agree
-    where
-      agree :
-        ∀ {α α′ t t′}
-        → _-<_>->_ {G} s α t
-        → _-<_>->_ {G} s α′ t′
-        → ∀ Q → AgreeOn F (ev α Q) (ev α′ Q)
-      agree {α} {α′} gr gr′ Q with ev α Q in eq | ev α′ Q in eq′
-      ... | just ((？ _) # c) | just ((？ _) # c′) =
-        λ { refl → f c c′ gr gr′ eq eq′ }
-      ... | nothing            | _                  = tt
-      ... | just ((! _) # _)   | _                  = tt
-      ... | just ((？ _) # _)   | nothing            = tt
-      ... | just ((？ _) # _)   | just ((! _) # _)   = tt
-
-  sort/complete :
+  labels/complete :
     ∀ {G}
     → WellBehaved (graphTheory G)
-    → ∀ s → AllPairs (Both SameSort) (edges G s)
-  sort/complete {G} well-behaved s =
-    agreeOn/complete {G = G} s λ { (_ < _ >) (_ < _ >) gr gr′ eq eq′ refl →
-      WellBehaved.step-sort-det well-behaved gr gr′ eq eq′ }
-
-  noNewBranch/complete :
-    ∀ {G}
-    → WellBehaved (graphTheory G)
-    → ∀ s → All (NoNewBranchAfter G s) (edges G s)
-  noNewBranch/complete {G} well-behaved s =
-    All.tabulate no-new-edge
+    → ∀ s → All (LabelsAfter G s) (edges G s)
+  labels/complete {G} well-behaved s =
+    All.tabulate labels-edge
     where
-      no-new-target :
+      labels-source :
         ∀ {β t γ γ′ u v}
         → (β , t) ∈ edges G s
-        → (γ , u) ∈ edges G s
-        → (∀ Q → Recv γ Q → Q ∉α β)
         → (γ′ , v) ∈ edges G t
+        → β ⋄ᵇ γ′
+        → (γ , u) ∈ edges G s
         → comm γ′ ≡ comm γ
         → Available γ′ (edges G s)
-      no-new-target β∈ source∈ idle target∈ ceq =
+      labels-source β∈ target∈ idle source∈ ceq =
         let _ , grⱼ =
-              WellBehaved.no-new-branch/step well-behaved
+              WellBehaved.labels well-behaved
                 (listed⇒step β∈)
+                (listed⇒step target∈)
                 idle
                 (listed⇒step source∈)
-                (listed⇒step target∈)
                 ceq
         in listed⇒available (step⇒listed grⱼ)
 
-      no-new-source :
-        ∀ {β t γ u}
+      labels-target :
+        ∀ {β t γ′ v}
         → (β , t) ∈ edges G s
-        → (γ , u) ∈ edges G s
-        → (∀ Q → Recv γ Q → Q ∉α β)
+        → (γ′ , v) ∈ edges G t
+        → β ⋄ᵇ γ′
         → All
             (λ where
-              (α′ , _) →
-                comm α′ ≡ comm γ
-                  → Available α′ (edges G s))
-            (edges G t)
-      no-new-source β∈ source∈ idle =
+              (α , _) →
+                comm γ′ ≡ comm α
+                  → Available γ′ (edges G s))
+            (edges G s)
+      labels-target β∈ target∈ idle =
         All.tabulate
-          (no-new-target β∈ source∈ idle)
+          (labels-source β∈ target∈ idle)
 
-      no-new-edge :
+      labels-edge :
         ∀ {β t}
         → (β , t) ∈ edges G s
-        → NoNewBranchAfter G s (β , t)
-      no-new-edge β∈ =
-        All.tabulate (no-new-source β∈)
+        → LabelsAfter G s (β , t)
+      labels-edge β∈ =
+        All.tabulate (labels-target β∈)
 
   diamond/complete :
     ∀ {G}
@@ -172,7 +138,7 @@ module Definitions.Graph.Decision (N : ℕ) where
   diamond/complete {G} correct well-behaved s =
     pairs/complete {G = G} s λ grα grβ independent →
       let _ , _ , grv , grw , vw =
-            WellBehaved.step-diamond well-behaved grα grβ independent
+            WellBehaved.diamond well-behaved grα grβ independent
       in completion/complete grv grw (Equivalence.from correct vw)
 
   localConditions/complete :
@@ -182,10 +148,9 @@ module Definitions.Graph.Decision (N : ℕ) where
     → LocalConditions G
   localConditions/complete {G} correct well-behaved =
     record
-      { deterministic = deterministic/complete {G = G} correct well-behaved
-      ; recv-coherent = recv/complete {G = G} well-behaved
-      ; same-sort = sort/complete {G = G} well-behaved
-      ; no-new-branch = noNewBranch/complete {G = G} well-behaved
+      { determinism = determinism/complete {G = G} correct well-behaved
+      ; choice = choice/complete {G = G} well-behaved
+      ; labels = labels/complete {G = G} well-behaved
       ; diamond = diamond/complete {G = G} correct well-behaved
       }
 
@@ -218,31 +183,31 @@ module Definitions.Graph.Decision (N : ℕ) where
     All.tabulate λ member →
       Synchronous.balanced sync (listed⇒step member)
 
-  noNewComm/complete :
+  communications/complete :
     ∀ {G}
     → Synchronous (graphTheory G)
-    → ∀ s → All (NoNewAfter G s) (edges G s)
-  noNewComm/complete {G} sync s =
+    → ∀ s → All (CommunicationsAfter G s) (edges G s)
+  communications/complete {G} sync s =
     All.tabulate no-new-edge
     where
       no-new-target :
         ∀ {β t γ u}
         → (β , t) ∈ edges G s
         → (γ , u) ∈ edges G t
-        → (∀ X → X ∈α γ → X ∉α β)
+        → β ∥ᵇ γ
         → Available γ (edges G s)
       no-new-target β∈ γ∈ idle =
         let _ , grγ =
-              Synchronous.no-new-comm/step sync
+              Synchronous.communications sync
                 (listed⇒step β∈)
-                idle
                 (listed⇒step γ∈)
+                idle
         in listed⇒available (step⇒listed grγ)
 
       no-new-edge :
         ∀ {β t}
         → (β , t) ∈ edges G s
-        → NoNewAfter G s (β , t)
+        → CommunicationsAfter G s (β , t)
       no-new-edge β∈ =
         All.tabulate (no-new-target β∈)
 
@@ -253,7 +218,7 @@ module Definitions.Graph.Decision (N : ℕ) where
   syncConditions/complete {G} sync =
     record
       { balanced = balanced/complete {G = G} sync
-      ; no-new-comm = noNewComm/complete {G = G} sync
+      ; communications = communications/complete {G = G} sync
       }
 
   synchronous? :

@@ -44,7 +44,7 @@ g = A ⟶ ⁅ B ⁆ # value < s/nat > ∙ end
 wbg : WBGraph {N = 2}
 wbg = buildG g {p = tt}
 
-open import Safety (wb-of wbg) (sync-of wbg) using (⊢s[_]_∶_)
+open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢s[_]_∶_)
 
 check : (M : Over.Session singletons) → Dec (⊢s[ singletons ] M ∶ initial (proj₁ wbg))
 check M = typecheckSession wbg singletons M

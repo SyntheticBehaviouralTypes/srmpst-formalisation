@@ -11,7 +11,7 @@ open import Data.Vec using () renaming (lookup to lu)
 open import Relation.Nullary using (Dec)
 open import Relation.Nullary.Decidable using (toWitness; True)
 
-open import Definitions.Behav using (WellBehaved; Synchronous)
+open import Definitions.Behav using (WellBehaved; Synchronous; Basic)
 open import Definitions.Typing.Declarative using (module Sessions)
 import Check.View
 
@@ -78,6 +78,10 @@ module Check.Network (N : ℕ) where
 
   sync-net : ∀ {n} → WBNet n → Synchronous _
   sync-net {n} w = net→presSync n (netSync w)
+
+  basic-net : ∀ {n} → WBNet n → Basic (graphTheory (underlying (present n)))
+  basic-net _ = record
+    { basic-∥ = λ _ _ c → c ; basic-⋄ = λ _ _ i → i }
 
   -- As `Check/Graph.agda`'s, on `present n`.
   module _ {n} (w : WBNet n) where

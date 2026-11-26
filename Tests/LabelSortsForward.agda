@@ -61,7 +61,7 @@ g =
 wbg : WBGraph {N = 3}
 wbg = buildG g {p = tt}
 
-open import Safety (wb-of wbg) (sync-of wbg) using (⊢s[_]_∶_)
+open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢s[_]_∶_)
 
 p/A : Proc 0 0
 p/A =

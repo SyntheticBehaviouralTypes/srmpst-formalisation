@@ -1,8 +1,8 @@
 {-# OPTIONS --guardedness #-}
 
--- Can ONE label carry DIFFERENT sorts at two states that a single receive
--- has to cover?  Yes — `step-sort-det` compares two steps out of
--- *one* state, so it says nothing across states.
+-- Can ONE label carry DIFFERENT sorts in steps that a single receive has
+-- to cover?  Yes: the sort is part of the action, and no axiom of
+-- `WellBehaved` ties a label to one sort.
 --
 --        A⟶C # 0<unit>          A⟶B # 0<nat>
 --   s₀ ──────────────────► s₁ ──────────────────► ended
@@ -62,7 +62,7 @@ g =
 wbg : WBGraph {N = 3}
 wbg = buildG g {p = tt}
 
-open import Safety (wb-of wbg) (sync-of wbg) using (⊢s[_]_∶_)
+open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg) using (⊢s[_]_∶_)
 
 -- `A` picks a branch, then sends the sort that branch carries
 p/A : Proc 0 0

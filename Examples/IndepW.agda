@@ -75,7 +75,8 @@ p/B B A C =
 p/C : Fin 7 → Fin 7 → Proc 0 0
 p/C C B = rec X · C ⇐ B ？· ⟪ item ↦ X ⟫
 
-open import Safety (wb-net wnet) (sync-net wnet) using (⊢s[_]_∶_)
+open import Safety (wb-net wnet) (sync-net wnet) (basic-net wnet)
+  using (⊢s[_]_∶_)
 
 -- One process per role (the only partition checked).
 open Over singletons using (Session)

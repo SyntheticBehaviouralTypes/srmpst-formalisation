@@ -33,7 +33,8 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Definitions.Expr
-open import Definitions.Behav using (BTheory; WellBehaved; Balanced; Synchronous)
+open import Definitions.Behav
+  using (BTheory; WellBehaved; Balanced; Synchronous; Basic)
 open import Definitions.Typing.Declarative using (module MPST)
 import Definitions.Proc as A
 import Safety.Preservation as Views
@@ -41,19 +42,19 @@ open import Utils.Family using (_∋_↦_)
 
 module Safety.Progress
   {N : ℕ} {B : BTheory N} (wb : WellBehaved B) (sync : Synchronous B)
-  {K : ℕ} (Ρ : A.Assignment N K)
-  (wbL   : ∀ j → WellBehaved (Views.Local wb sync Ρ j))
+  (basic : Basic B) {K : ℕ} (Ρ : A.Assignment N K)
+  (wbL   : ∀ j → WellBehaved (Views.Local wb sync basic Ρ j))
   where
 
   open import Definitions.Common N
   open import Definitions.Actions N
   open import Definitions.Proc N
   open import Definitions.View B
-  open import Definitions.View.Lemmas B wb sync
+  open import Definitions.View.Lemmas B wb sync basic
   open BTheory B
   open A.Assignment Ρ
   open A.Over N Ρ
-  open Views wb sync Ρ using (module Typed; balL)
+  open Views wb sync basic Ρ using (module Typed; balL)
   open Typed wbL
 
   Progress : Session → Set
@@ -182,13 +183,13 @@ module Safety.Progress
       Ps = lu roles k
 
       -- Public: `Head` works with the same names.
-      module V = BTheory (Views.Local wb sync Ρ k)
+      module V = BTheory (Views.Local wb sync basic Ρ k)
       open MPST (wbL k) public using () renaming (~refl to ~reflᴸ)
       open import Definitions.Typing.Alg (wbL k) public
         using ( _⊢at_∶_; a/send; a/recv; a/let; a/if; a/end; a/var; a/rec
               ; waitLeaf; waitActive; at/send-inv; at/recv-inv )
       open WellBehaved (wbL k) public
-        using () renaming ( recv-overlap to recv-overlapᴸ )
+        using () renaming ( choice to choiceᴸ )
 
       -- `k`'s derivation at any state its outsiders lead to.
       der :
@@ -305,7 +306,7 @@ module Safety.Progress
           ... | _ , _ , w , _
             with waitLeaf step own w
           ... | (_ , foc) , _ , α‴ , eqX , vα‴
-            with comm-ev (recv-overlapᴸ step vα‴
+            with comm-ev (choiceᴸ step vα‴
                             (recvs X∈ (foc ε step own)) (_ , eqX))
                    (ev-sender {P} {Qs} {i < S >})
           ... | _ , eqP
@@ -317,7 +318,7 @@ module Safety.Progress
           go lu≡ td@(_ , a/recv {R = R′} {Br = Br′} R′∈ _ _ , _)
             with waitLeaf step own (proj₁ (at/recv-inv td))
           ... | (_ , foc) , _ , _ , _ , _ , (α‴ , eqR′ , vα‴)
-            with comm-ev (sym (recv-overlapᴸ step vα‴
+            with comm-ev (sym (choiceᴸ step vα‴
                                  (recvs R′∈ (foc ε step own))
                                  (_ , eqR′)))
                    eqR′
@@ -412,7 +413,7 @@ module Safety.Progress
             with own/b step own
           ... | _ , _ , _ , grβ =
             let _ , eqβS′ =
-                  comm-ev (recv-overlapᴸ vα‴ step (_ , _ , eqR)
+                  comm-ev (choiceᴸ vα‴ step (_ , _ , eqR)
                              (foc ε step own))
                     eqS′
             in ⊥-elim (S′∉ (subst (_∈ Ps) (sym (sender/same grβ eqS eqβS′))
@@ -467,7 +468,7 @@ module Safety.Progress
   --  Eventually: finished, or a communication after τ steps
   -- ══════════════════════════════════════════════════════════════════
 
-  open import Safety.Termination wb sync Ρ wbL
+  open import Safety.Termination wb sync basic Ρ wbL
     using (τ-depth/processes; τ-depth/decrease; final-run)
 
   progress/eventual :

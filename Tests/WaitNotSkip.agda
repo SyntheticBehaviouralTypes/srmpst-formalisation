@@ -25,7 +25,7 @@ open import Data.Fin using (Fin; zero; suc; toℕ)
 
 open import Data.Vec using (Vec; []; _∷_) renaming (lookup to lu)
 
-open import Data.Product using (∃-syntax; _,_; _×_)
+open import Data.Product using (∃-syntax; _,_; _×_; proj₁; proj₂)
 
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 
@@ -41,7 +41,7 @@ open import Relation.Binary.Construct.Closure.ReflexiveTransitive
   using (Star; ε; _◅_)
 
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; cong; subst)
+  using (_≡_; _≢_; refl; sym; cong; subst)
 
 open import Definitions.Typing.Declarative
 
@@ -130,7 +130,9 @@ module Tests.WaitNotSkip where
   ---------------------------------------------------------------------------
 
   theory : BTheory N
-  theory = record { Behav = St ; _-<_>->_ = _⇒_⇒_ }
+  theory = record
+    { Behav = St ; _-<_>->_ = _⇒_⇒_ ; _∥_ = _∥ᵇ_ ; _⋄_ = _⋄ᵇ_
+    ; ∥⊆⋄ = ∥ᵇ⇒⋄ᵇ }
 
   open BTheory theory
 
@@ -164,16 +166,16 @@ module Tests.WaitNotSkip where
   ~⇒≡ {z} {z} _ = refl
 
   ---------------------------------------------------------------------------
-  -- Well-behavedness: all five axioms
+  -- Well-behavedness: all four axioms
   ---------------------------------------------------------------------------
 
   wb : WellBehaved theory
   wb = record
-    { recv-overlap           = rovl
-    ; step-deterministic     = det
-    ; step-sort-det          = sortDet
-    ; no-new-branch/step     = nnb
-    ; step-diamond           = diam
+    { determinism            = det
+    ; choice                 = rovl
+    ; diamond                = diam
+    ; labels                 = λ gβ gⱼ c gᵢ ceq →
+        nnb gβ (λ X rX → proj₂ (proj₂ c) X (comm-Recv (sym ceq) rX)) gᵢ gⱼ ceq
     }
     where
       -- Steps out of one state share the comm `Q⟶R`, or are one step.
@@ -204,31 +206,6 @@ module Tests.WaitNotSkip where
       ... | inj₂ (inj₁ (_ , () , _))
       ... | inj₂ (inj₂ (_ , _ , refl))          = ~refl
 
-      -- Two receive events of the SAME action are the same event.
-      same : ∀ {Y c c′} → just ((？ Y) # c) ≡ just ((？ Y) # c′) → c ≡ c′
-      same {c = c} = cong (maybe Event.choice c)
-
-      -- Across `aA`/`bA`, only `R` receives; there the labels differ.
-      sortDet :
-        ∀ {G G′ G″ α α′ Y X ℓ S T}
-        → G ⇒ α ⇒ G′
-        → G ⇒ α′ ⇒ G″
-        → ev α X ≡ just ((？ Y) # ℓ < S >)
-        → ev α′ X ≡ just ((？ Y) # ℓ < T >)
-        → S ≡ T
-      sortDet (sA _) (sA _) eq eq′ =
-        cong Choice.sort (same (trans (sym eq) eq′))
-      sortDet (sB _) (sB _) eq eq′ =
-        cong Choice.sort (same (trans (sym eq) eq′))
-      sortDet sP     sP     eq eq′ =
-        cong Choice.sort (same (trans (sym eq) eq′))
-      sortDet {X = zero}              (sA _) (sB _) () _
-      sortDet {X = suc zero}          (sA _) (sB _) () _
-      sortDet {X = suc (suc zero)}    (sA _) (sB _) refl ()
-      sortDet {X = zero}              (sB _) (sA _) () _
-      sortDet {X = suc zero}          (sB _) (sA _) () _
-      sortDet {X = suc (suc zero)}    (sB _) (sA _) refl ()
-
       -- Vacuous: `R` receives in every step out of `g i`, so the premise
       -- "`γ`'s receivers are idle in `β`" fails; and `z` has no steps.
       nnb :
@@ -250,7 +227,7 @@ module Tests.WaitNotSkip where
         ∀ {G α G₁ α′ G₂}
         → G ⇒ α  ⇒ G₁
         → G ⇒ α′ ⇒ G₂
-        → α ⋄ α′
+        → α ⋄ᵇ α′
         → ∃[ X ] ∃[ Y ] (G₁ ⇒ α′ ⇒ X) × (G₂ ⇒ α ⇒ Y) × X ~ Y
       diam (sA _) (sA _) (_ , d , _) = ⊥-elim (d R (Q , _ , refl) (_ , refl))
       diam (sA _) (sB _) (_ , d , _) = ⊥-elim (d R (Q , _ , refl) (_ , refl))

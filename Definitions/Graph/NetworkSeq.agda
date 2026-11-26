@@ -118,7 +118,7 @@ module Definitions.Graph.NetworkSeq (N : ℕ) where
       (λ (_ , m) → lose m refl)
       (Any.any? (λ e → proj₁ e ≟Action γ) xs)
 
-  -- An action at `n₂`'s start, independent of the seam-entering `β`, is
+  -- An action at `n₂`'s start, concurrent with the seam-entering `β`, is
   -- available before the seam.
   SeamComm : Net → Net → Set
   SeamComm n₁ n₂ =
@@ -306,51 +306,40 @@ module Definitions.Graph.NetworkSeq (N : ℕ) where
     ~-seam {nend} {nend} pa = T⨾.~refl
 
     seqWB : WellBehaved (netTheory n⨾)
-    seqWB .WellBehaved.recv-overlap {live (inj₂ a)} st st′ rQ Q∈
+    seqWB .WellBehaved.choice {live (inj₂ a)} st st′ rQ Q∈
       with sstep-inv₁ n₁ n₂ {a = a} st | sstep-inv₁ n₁ n₂ {a = a} st′
     ... | _ , st₁ , _ | _ , st₁′ , _ =
-      W₁.recv-overlap st₁ st₁′ rQ Q∈
-    seqWB .WellBehaved.recv-overlap {live (inj₁ b)} st st′ rQ Q∈
+      W₁.choice st₁ st₁′ rQ Q∈
+    seqWB .WellBehaved.choice {live (inj₁ b)} st st′ rQ Q∈
       with sstep-inv₂ n₁ n₂ {b = b} st | sstep-inv₂ n₁ n₂ {b = b} st′
     ... | _ , st₂ , _ | _ , st₂′ , _ =
-      W₂.recv-overlap st₂ st₂′ rQ Q∈
-    seqWB .WellBehaved.recv-overlap {nend} st st′ rQ Q∈ =
+      W₂.choice st₂ st₂′ rQ Q∈
+    seqWB .WellBehaved.choice {nend} st st′ rQ Q∈ =
       ⊥-elim (nstep-nend-⊥ n⨾ st)
 
-    seqWB .WellBehaved.step-deterministic {live (inj₂ a)} st st′
+    seqWB .WellBehaved.determinism {live (inj₂ a)} st st′
       with sstep-inv₁ n₁ n₂ {a = a} st | sstep-inv₁ n₁ n₂ {a = a} st′
     ... | _ , st₁ , refl | _ , st₁′ , refl =
-      ~-seam (W₁.step-deterministic st₁ st₁′)
-    seqWB .WellBehaved.step-deterministic {live (inj₁ b)} st st′
+      ~-seam (W₁.determinism st₁ st₁′)
+    seqWB .WellBehaved.determinism {live (inj₁ b)} st st′
       with sstep-inv₂ n₁ n₂ {b = b} st | sstep-inv₂ n₁ n₂ {b = b} st′
     ... | _ , st₂ , refl | _ , st₂′ , refl =
-      ~-injR (W₂.step-deterministic st₂ st₂′)
-    seqWB .WellBehaved.step-deterministic {nend} st st′ =
+      ~-injR (W₂.determinism st₂ st₂′)
+    seqWB .WellBehaved.determinism {nend} st st′ =
       ⊥-elim (nstep-nend-⊥ n⨾ st)
 
-    seqWB .WellBehaved.step-sort-det {live (inj₂ a)} st st′ eq eq′
-      with sstep-inv₁ n₁ n₂ {a = a} st | sstep-inv₁ n₁ n₂ {a = a} st′
-    ... | _ , st₁ , _ | _ , st₁′ , _ =
-      W₁.step-sort-det st₁ st₁′ eq eq′
-    seqWB .WellBehaved.step-sort-det {live (inj₁ b)} st st′ eq eq′
-      with sstep-inv₂ n₁ n₂ {b = b} st | sstep-inv₂ n₁ n₂ {b = b} st′
-    ... | _ , st₂ , _ | _ , st₂′ , _ =
-      W₂.step-sort-det st₂ st₂′ eq eq′
-    seqWB .WellBehaved.step-sort-det {nend} st st′ eq eq′ =
-      ⊥-elim (nstep-nend-⊥ n⨾ st)
-
-    seqWB .WellBehaved.no-new-branch/step
-      {live (inj₂ a)} st idle stᵢ stⱼ′ ceq
+    seqWB .WellBehaved.labels
+      {live (inj₂ a)} st stⱼ′ idle stᵢ ceq
       with sstep-inv₁ n₁ n₂ {a = a} st | sstep-inv₁ n₁ n₂ {a = a} stᵢ
-    seqWB .WellBehaved.no-new-branch/step
-      {live (inj₂ a)} st idle stᵢ stⱼ′ ceq
+    seqWB .WellBehaved.labels
+      {live (inj₂ a)} st stⱼ′ idle stᵢ ceq
       | live a′ , st₁ , refl | _ , stᵢ₁ , _
       with sstep-inv₁ n₁ n₂ {a = a′} stⱼ′
     ... | _ , stⱼ₁ , _ =
-      let tⱼ , grⱼ = W₁.no-new-branch/step st₁ idle stᵢ₁ stⱼ₁ ceq
+      let tⱼ , grⱼ = W₁.labels st₁ stⱼ₁ idle stᵢ₁ ceq
       in seamTo n₁ n₂ tⱼ , stepSeq₁ grⱼ
-    seqWB .WellBehaved.no-new-branch/step
-      {live (inj₂ a)} st idle stᵢ stⱼ′ ceq
+    seqWB .WellBehaved.labels
+      {live (inj₂ a)} st stⱼ′ idle stᵢ ceq
       | nend , st₁ , refl | _ , stᵢ₁ , _
       with ninit n₂ in eqI
     ... | nend = ⊥-elim (nstep-nend-⊥ n⨾ stⱼ′)
@@ -361,28 +350,28 @@ module Definitions.Graph.NetworkSeq (N : ℕ) where
             sbr (nix n₁ (live a))
               (at₁ n₁ a (nstep⇒listed n₁ {s = live a} st₁))
               (at₁ n₁ a (nstep⇒listed n₁ {s = live a} stᵢ₁))
-              ceq idle
+              ceq (λ Q rQ → proj₂ (proj₂ idle) Q (comm-Recv (sym ceq) rQ))
               (nstep⇒listed n₂ {s = live c₀} stⱼ₂)
       in seamTo n₁ n₂ tⱼ
        , stepSeq₁ (nlisted⇒step n₁ {s = live a} (from₁ n₁ a mⱼ))
-    seqWB .WellBehaved.no-new-branch/step
-      {live (inj₁ b)} st idle stᵢ stⱼ′ ceq
+    seqWB .WellBehaved.labels
+      {live (inj₁ b)} st stⱼ′ idle stᵢ ceq
       with sstep-inv₂ n₁ n₂ {b = b} st | sstep-inv₂ n₁ n₂ {b = b} stᵢ
-    seqWB .WellBehaved.no-new-branch/step
-      {live (inj₁ b)} st idle stᵢ stⱼ′ ceq
+    seqWB .WellBehaved.labels
+      {live (inj₁ b)} st stⱼ′ idle stᵢ ceq
       | live b₁ , st₂ , refl | _ , stᵢ₂ , _
       with sstep-inv₂ n₁ n₂ {b = b₁} stⱼ′
     ... | _ , stⱼ₂ , _ =
-      let uⱼ , grⱼ = W₂.no-new-branch/step st₂ idle stᵢ₂ stⱼ₂ ceq
+      let uⱼ , grⱼ = W₂.labels st₂ stⱼ₂ idle stᵢ₂ ceq
       in injR uⱼ , stepSeq₂ grⱼ
-    seqWB .WellBehaved.no-new-branch/step
-      {live (inj₁ b)} st idle stᵢ stⱼ′ ceq
+    seqWB .WellBehaved.labels
+      {live (inj₁ b)} st stⱼ′ idle stᵢ ceq
       | nend , st₂ , refl | _ , stᵢ₂ , _ =
       ⊥-elim (nstep-nend-⊥ n⨾ stⱼ′)
-    seqWB .WellBehaved.no-new-branch/step {nend} st idle stᵢ stⱼ′ ceq =
+    seqWB .WellBehaved.labels {nend} st stⱼ′ idle stᵢ ceq =
       ⊥-elim (nstep-nend-⊥ n⨾ st)
 
-    seqWB .WellBehaved.step-diamond {live (inj₂ a)} st st′ ind
+    seqWB .WellBehaved.diamond {live (inj₂ a)} st st′ ind
       with sstep-inv₁ n₁ n₂ {a = a} st | sstep-inv₁ n₁ n₂ {a = a} st′
     ... | _ , st₁ , refl | _ , st₂ , refl = diamond₁ st₁ st₂ ind
       where
@@ -392,21 +381,21 @@ module Definitions.Graph.NetworkSeq (N : ℕ) where
         ∀ {a′ α α′} {t₀₁ t₀₂ : NState n₁}
         → NStep n₁ (live a′) α t₀₁
         → NStep n₁ (live a′) α′ t₀₂
-        → α ⋄ α′
+        → α ⋄ᵇ α′
         → ∃[ u ] ∃[ u′ ] NStep n⨾ (seamTo n₁ n₂ t₀₁) α′ u
                        × NStep n⨾ (seamTo n₁ n₂ t₀₂) α u′ × u T⨾.~ u′
       diamond₁ {t₀₁ = live x} {t₀₂ = live y} st₁ st₂ ind′
-        with W₁.step-diamond st₁ st₂ ind′
+        with W₁.diamond st₁ st₂ ind′
       ... | u₀ , u₁ , d₁ , d₂ , pu =
         seamTo n₁ n₂ u₀ , seamTo n₁ n₂ u₁ , stepSeq₁ d₁ , stepSeq₁ d₂
         , ~-seam pu
       diamond₁ {t₀₁ = nend} st₁ st₂ ind′
-        with W₁.step-diamond st₁ st₂ ind′
+        with W₁.diamond st₁ st₂ ind′
       ... | _ , _ , d₁ , _ , _ = ⊥-elim (nstep-nend-⊥ n₁ d₁)
       diamond₁ {t₀₁ = live x} {t₀₂ = nend} st₁ st₂ ind′
-        with W₁.step-diamond st₁ st₂ ind′
+        with W₁.diamond st₁ st₂ ind′
       ... | _ , _ , _ , d₂ , _ = ⊥-elim (nstep-nend-⊥ n₁ d₂)
-    seqWB .WellBehaved.step-diamond {live (inj₁ b)} st st′ ind
+    seqWB .WellBehaved.diamond {live (inj₁ b)} st st′ ind
       with sstep-inv₂ n₁ n₂ {b = b} st | sstep-inv₂ n₁ n₂ {b = b} st′
     ... | _ , st₂ , refl | _ , st₂′ , refl = diamond₂ st₂ st₂′ ind
       where
@@ -414,20 +403,20 @@ module Definitions.Graph.NetworkSeq (N : ℕ) where
         ∀ {b′ α α′} {c₁ c₂ : NState n₂}
         → NStep n₂ (live b′) α c₁
         → NStep n₂ (live b′) α′ c₂
-        → α ⋄ α′
+        → α ⋄ᵇ α′
         → ∃[ u ] ∃[ u′ ] NStep n⨾ (injR c₁) α′ u
                        × NStep n⨾ (injR c₂) α u′ × u T⨾.~ u′
       diamond₂ {c₁ = live x} {c₂ = live y} st₁ st₂ ind′
-        with W₂.step-diamond st₁ st₂ ind′
+        with W₂.diamond st₁ st₂ ind′
       ... | v , w , d₁ , d₂ , pv =
         injR v , injR w , stepSeq₂ d₁ , stepSeq₂ d₂ , ~-injR pv
       diamond₂ {c₁ = nend} st₁ st₂ ind′
-        with W₂.step-diamond st₁ st₂ ind′
+        with W₂.diamond st₁ st₂ ind′
       ... | _ , _ , d₁ , _ , _ = ⊥-elim (nstep-nend-⊥ n₂ d₁)
       diamond₂ {c₁ = live x} {c₂ = nend} st₁ st₂ ind′
-        with W₂.step-diamond st₁ st₂ ind′
+        with W₂.diamond st₁ st₂ ind′
       ... | _ , _ , _ , d₂ , _ = ⊥-elim (nstep-nend-⊥ n₂ d₂)
-    seqWB .WellBehaved.step-diamond {nend} st st′ ind =
+    seqWB .WellBehaved.diamond {nend} st st′ ind =
       ⊥-elim (nstep-nend-⊥ n⨾ st)
 
   -- ── the synchronous facts ──
@@ -456,15 +445,15 @@ module Definitions.Graph.NetworkSeq (N : ℕ) where
     seqSync .Synchronous.balanced {nend} st =
       ⊥-elim (nstep-nend-⊥ n⨾ st)
 
-    seqSync .Synchronous.no-new-comm/step {live (inj₂ a)} st idle stγ
+    seqSync .Synchronous.communications {live (inj₂ a)} st stγ idle
       with sstep-inv₁ n₁ n₂ {a = a} st
-    seqSync .Synchronous.no-new-comm/step {live (inj₂ a)} st idle stγ
+    seqSync .Synchronous.communications {live (inj₂ a)} st stγ idle
       | live a′ , st₁ , refl
       with sstep-inv₁ n₁ n₂ {a = a′} stγ
     ... | _ , stγ₁ , _ =
-      let tγ , grγ = S₁.no-new-comm/step st₁ idle stγ₁
+      let tγ , grγ = S₁.communications st₁ stγ₁ idle
       in seamTo n₁ n₂ tγ , stepSeq₁ grγ
-    seqSync .Synchronous.no-new-comm/step {live (inj₂ a)} st idle stγ
+    seqSync .Synchronous.communications {live (inj₂ a)} st stγ idle
       | nend , st₁ , refl
       with ninit n₂ in eqI
     ... | nend = ⊥-elim (nstep-nend-⊥ n⨾ stγ)
@@ -475,19 +464,19 @@ module Definitions.Graph.NetworkSeq (N : ℕ) where
             scm (nix n₁ (live a))
               (at₁ n₁ a (nstep⇒listed n₁ {s = live a} st₁))
               (nstep⇒listed n₂ {s = live c₀} stγ₂)
-              idle
+              (proj₂ idle)
       in seamTo n₁ n₂ tγ
        , stepSeq₁ (nlisted⇒step n₁ {s = live a} (from₁ n₁ a mγ))
-    seqSync .Synchronous.no-new-comm/step {live (inj₁ b)} st idle stγ
+    seqSync .Synchronous.communications {live (inj₁ b)} st stγ idle
       with sstep-inv₂ n₁ n₂ {b = b} st
-    seqSync .Synchronous.no-new-comm/step {live (inj₁ b)} st idle stγ
+    seqSync .Synchronous.communications {live (inj₁ b)} st stγ idle
       | live b₁ , st₂ , refl
       with sstep-inv₂ n₁ n₂ {b = b₁} stγ
     ... | _ , stγ₂ , _ =
-      let uγ , grγ = S₂.no-new-comm/step st₂ idle stγ₂
+      let uγ , grγ = S₂.communications st₂ stγ₂ idle
       in injR uγ , stepSeq₂ grγ
-    seqSync .Synchronous.no-new-comm/step {live (inj₁ b)} st idle stγ
+    seqSync .Synchronous.communications {live (inj₁ b)} st stγ idle
       | nend , st₂ , refl =
       ⊥-elim (nstep-nend-⊥ n⨾ stγ)
-    seqSync .Synchronous.no-new-comm/step {nend} st idle stγ =
+    seqSync .Synchronous.communications {nend} st stγ idle =
       ⊥-elim (nstep-nend-⊥ n⨾ st)

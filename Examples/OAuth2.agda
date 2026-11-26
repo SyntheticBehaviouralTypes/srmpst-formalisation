@@ -62,7 +62,8 @@ wbg = buildG oauth {p = tt}
 
 s₀ = initial (proj₁ wbg)
 
-open import Safety (wb-of wbg) (sync-of wbg) using (⊢s[_]_∶_; safety; module Global)
+open import Safety (wb-of wbg) (sync-of wbg) (basic-of wbg)
+  using (⊢s[_]_∶_; safety; module Global)
 
 -- the server picks `cancel`
 p/S : Proc 0 0

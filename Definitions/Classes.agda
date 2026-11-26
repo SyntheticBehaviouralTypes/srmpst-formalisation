@@ -63,7 +63,9 @@ module Definitions.Classes {N : ℕ} (B : BTheory N) where
 
   -- The MLTS of classes.
   B/∼ : BTheory N
-  B/∼ = record { Behav = Cls ; _-<_>->_ = _-<_>->ᶜ_ }
+  B/∼ = record
+    { Behav = Cls ; _-<_>->_ = _-<_>->ᶜ_ ; _∥_ = _∥_
+    ; _⋄_ = _⋄_ ; ∥⊆⋄ = ∥⊆⋄ }
 
   module C = BTheory B/∼
 
@@ -163,9 +165,8 @@ module Definitions.Classes {N : ℕ} (B : BTheory N) where
   --  B/∼ is well-behaved when B is
   -- ══════════════════════════════════════════════════════════════════
 
-  -- The paper's lemma on classes.  Its condition 6, no new
-  -- communications, is `Synchronous`'s `no-new-comm/step` here, hence two
-  -- statements.
+  -- The paper's lemma on classes.  Its Communications condition is
+  -- `Synchronous`'s `communications` here, hence two statements.
 
   ≐⇒~ᶜ : ∀ {G H} → G ≐ H → G C.~ H
   ≐⇒~ᶜ G≐H .C._~_.sym = ≐⇒~ᶜ (~sym G≐H)
@@ -175,19 +176,17 @@ module Definitions.Classes {N : ℕ} (B : BTheory N) where
 
   wellBehaved/∼ : WellBehaved B → WellBehaved B/∼
   wellBehaved/∼ wb = record
-    { recv-overlap = λ { (_ , _ , gr₀) (_ , _ , gr₁) →
-        W.recv-overlap gr₀ gr₁ }
-    ; step-deterministic = λ { (_ , G₀~ , gr₀) (_ , G₁~ , gr₁) →
+    { choice = λ { (_ , _ , gr₀) (_ , _ , gr₁) →
+        W.choice gr₀ gr₁ }
+    ; determinism = λ { (_ , G₀~ , gr₀) (_ , G₁~ , gr₁) →
         ≐⇒~ᶜ (~trans (~sym G₀~)
-          (~trans (W.step-deterministic gr₀ gr₁) G₁~)) }
-    ; step-sort-det = λ { (_ , _ , gr₀) (_ , _ , gr₁) →
-        W.step-sort-det gr₀ gr₁ }
-    ; no-new-branch/step = λ { (_ , H~ , gr) idle (_ , _ , gr₀) st eq →
+          (~trans (W.determinism gr₀ gr₁) G₁~)) }
+    ; labels = λ { (_ , H~ , gr) st idle (_ , _ , gr₀) eq →
         let _ , gr₁ , _ = stepᶜ⇒~ H~ st
-            G′ , gr′ = W.no-new-branch/step gr idle gr₀ gr₁ eq
+            G′ , gr′ = W.labels gr gr₁ idle gr₀ eq
         in [ G′ ] , (G′ , ~refl , gr′) }
-    ; step-diamond = λ { (_ , H₁~ , gr₁) (_ , H₂~ , gr₂) ind →
-        let X , Y , grX , grY , X~Y = W.step-diamond gr₁ gr₂ ind
+    ; diamond = λ { (_ , H₁~ , gr₁) (_ , H₂~ , gr₂) ind →
+        let X , Y , grX , grY , X~Y = W.diamond gr₁ gr₂ ind
             X′ , grX′ , X~X′ = ~L H₁~ grX
             Y′ , grY′ , Y~Y′ = ~L H₂~ grY
         in [ X ] , [ Y ] , (X′ , ~sym X~X′ , grX′)
@@ -198,9 +197,9 @@ module Definitions.Classes {N : ℕ} (B : BTheory N) where
   synchronous/∼ : Synchronous B → Synchronous B/∼
   synchronous/∼ sync = record
     { balanced = λ { (_ , _ , gr) → S.balanced gr }
-    ; no-new-comm/step = λ { (_ , H~ , gr) idle st →
+    ; communications = λ { (_ , H~ , gr) st idle →
         let _ , gr₀ , _ = stepᶜ⇒~ H~ st
-            G′ , gr′ = S.no-new-comm/step gr idle gr₀
+            G′ , gr′ = S.communications gr gr₀ idle
         in [ G′ ] , (G′ , ~refl , gr′) }
     }
     where module S = Synchronous sync

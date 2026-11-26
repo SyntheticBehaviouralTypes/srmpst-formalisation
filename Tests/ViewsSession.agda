@@ -88,7 +88,8 @@ opaque
   sync : Synchronous (graphTheory G)
   sync = sync-of wbg
 
-open import Safety wb sync using (⊢s[_]_∶_; safety; module Global)
+open import Safety wb sync (basic-of wbg)
+  using (⊢s[_]_∶_; safety; module Global)
 open Over Ρ
 open Global Ρ using (_-[_]->ᵍ_)
 

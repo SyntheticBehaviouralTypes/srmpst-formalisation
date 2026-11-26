@@ -48,15 +48,8 @@ module Definitions.Graph.Action (N : ℕ) where
   ChoiceCode : Set
   ChoiceCode = Σ ℕ λ _ → Sort
 
-  -- The label alone.
-  ChoiceKey : Set
-  ChoiceKey = ℕ
-
   choiceCode : Choice → ChoiceCode
   choiceCode c = Choice.label c , Choice.sort c
-
-  choiceKey : Choice → ChoiceKey
-  choiceKey = Choice.label
 
   choiceFromCode : ChoiceCode → Choice
   choiceFromCode (ℓ , S) = ℓ < S >
@@ -68,9 +61,6 @@ module Definitions.Graph.Action (N : ℕ) where
 
   _≟ChoiceCode_ : DecidableEquality ChoiceCode
   _≟ChoiceCode_ = Product.≡-dec Nat._≟_ (λ _ _ → _≟Sort_ _ _)
-
-  _≟ChoiceKey_ : DecidableEquality ChoiceKey
-  _≟ChoiceKey_ = Nat._≟_
 
   _≟Choice_ : DecidableEquality Choice
   c ≟Choice c′ =
@@ -88,8 +78,8 @@ module Definitions.Graph.Action (N : ℕ) where
   _≟Action_ : DecidableEquality Action
   _≟Action_ = VecP.≡-dec (MaybeP.≡-dec _≟Event_)
 
-  _⋄?_ : (α β : Action) → Dec (α ⋄ β)
-  α ⋄? β =
+  _⋄ᵇ?_ : (α β : Action) → Dec (α ⋄ᵇ β)
+  α ⋄ᵇ? β =
     ¬? (α ≟Action β)
     ×? FinP.all? (λ Q → Recv? α Q →? Q ∉α? β)
     ×? FinP.all? (λ Q → Recv? β Q →? Q ∉α? α)

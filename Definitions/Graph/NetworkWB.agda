@@ -20,7 +20,7 @@ open import Definitions.Behav using (BTheory; WellBehaved; Synchronous)
 module Definitions.Graph.NetworkWB (N : ℕ) where
 
   open import Definitions.Actions N
-  open import Definitions.Graph.Action N using (_⋄?_)
+  open import Definitions.Graph.Action N using (_⋄ᵇ?_)
   open import Definitions.Graph.Network N
 
   -- ── quantification over all edges of a network ──
@@ -56,22 +56,22 @@ module Definitions.Graph.NetworkWB (N : ℕ) where
   Disjoint n₁ n₂ =
     EdgePred n₁ HasRecv
     × EdgePred n₂ HasRecv
-    × EdgePred n₁ (λ α → EdgePred n₂ (λ β → α ⋄ β))
+    × EdgePred n₁ (λ α → EdgePred n₂ (λ β → α ⋄ᵇ β))
 
   disjoint? : ∀ n₁ n₂ → Dec (Disjoint n₁ n₂)
   disjoint? n₁ n₂ =
     edgePred? n₁ (λ α → FinP.any? (Recv? α))
     ×? edgePred? n₂ (λ α → FinP.any? (Recv? α))
-    ×? edgePred? n₁ (λ α → edgePred? n₂ (λ β → α ⋄? β))
+    ×? edgePred? n₁ (λ α → edgePred? n₂ (λ β → α ⋄ᵇ? β))
 
   module _ {n₁ n₂ : Net} (dis : Disjoint n₁ n₂) where
 
     -- two steps of the two sides are always independent …
-    dis-⋄ :
+    dis-⋄ᵇ :
       ∀ {a α a′ b β b′}
       → NStep n₁ a α a′ → NStep n₂ b β b′
-      → α ⋄ β
-    dis-⋄ st₁ st₂ = step-edge n₂ (step-edge n₁ (proj₂ (proj₂ dis)) st₁) st₂
+      → α ⋄ᵇ β
+    dis-⋄ᵇ st₁ st₂ = step-edge n₂ (step-edge n₁ (proj₂ (proj₂ dis)) st₁) st₂
 
     -- … so a receiver on one side takes no part in the other …
     dis-recv₁ :
@@ -79,14 +79,14 @@ module Definitions.Graph.NetworkWB (N : ℕ) where
       → NStep n₁ a α a′ → NStep n₂ b β b′
       → Recv α Q → Q ∈α β → ⊥
     dis-recv₁ {β = β} {Q = Q} st₁ st₂ rQ Q∈β =
-      (proj₁ (proj₂ (dis-⋄ st₁ st₂)) Q rQ) Q∈β
+      (proj₁ (proj₂ (dis-⋄ᵇ st₁ st₂)) Q rQ) Q∈β
 
     dis-recv₂ :
       ∀ {a α a′ b β b′ Q}
       → NStep n₁ a α a′ → NStep n₂ b β b′
       → Recv β Q → Q ∈α α → ⊥
     dis-recv₂ {α = α} {Q = Q} st₁ st₂ rQ Q∈α =
-      (proj₂ (proj₂ (dis-⋄ st₁ st₂)) Q rQ) Q∈α
+      (proj₂ (proj₂ (dis-⋄ᵇ st₁ st₂)) Q rQ) Q∈α
 
     -- … and they can never carry the same communication.
     dis-¬share :
@@ -144,51 +144,37 @@ module Definitions.Graph.NetworkWB (N : ℕ) where
     -- ── the axioms ──
 
     parWB : WellBehaved (netTheory (n₁ ∥ n₂))
-    parWB .WellBehaved.recv-overlap {G} {α} {α′} st st′ rQ Q∈
+    parWB .WellBehaved.choice {G} {α} {α′} st st′ rQ Q∈
       with pairView n₁ n₂ G
     ... | is-pair a b
       with pstep-inv n₁ n₂ {a = a} {b = b} st
          | pstep-inv n₁ n₂ {a = a} {b = b} st′
     ... | inj₁ (_ , st₁ , _) | inj₁ (_ , st₁′ , _) =
-      W₁.recv-overlap st₁ st₁′ rQ Q∈
+      W₁.choice st₁ st₁′ rQ Q∈
     ... | inj₁ (_ , st₁ , _) | inj₂ (_ , st₂′ , _) =
       ⊥-elim (dis-recv₁ dis st₁ st₂′ rQ Q∈)
     ... | inj₂ (_ , st₂ , _) | inj₁ (_ , st₁′ , _) =
       ⊥-elim (dis-recv₂ dis st₁′ st₂ rQ Q∈)
     ... | inj₂ (_ , st₂ , _) | inj₂ (_ , st₂′ , _) =
-      W₂.recv-overlap st₂ st₂′ rQ Q∈
-    parWB .WellBehaved.step-deterministic {G} st st′
+      W₂.choice st₂ st₂′ rQ Q∈
+    parWB .WellBehaved.determinism {G} st st′
       with pairView n₁ n₂ G
     ... | is-pair a b
       with pstep-inv n₁ n₂ {a = a} {b = b} st
          | pstep-inv n₁ n₂ {a = a} {b = b} st′
     ... | inj₁ (_ , st₁ , refl) | inj₁ (_ , st₁′ , refl) =
-      ~-pair (W₁.step-deterministic st₁ st₁′) T₂.~refl
+      ~-pair (W₁.determinism st₁ st₁′) T₂.~refl
     ... | inj₁ (_ , st₁ , _) | inj₂ (_ , st₂′ , _) =
       ⊥-elim (dis-¬share dis st₁ st₂′ refl)
     ... | inj₂ (_ , st₂ , _) | inj₁ (_ , st₁′ , _) =
       ⊥-elim (dis-¬share dis st₁′ st₂ refl)
     ... | inj₂ (_ , st₂ , refl) | inj₂ (_ , st₂′ , refl) =
-      ~-pair T₁.~refl (W₂.step-deterministic st₂ st₂′)
-    -- Cross-side: `Q` receives on one side and acts on the other.
-    parWB .WellBehaved.step-sort-det {G} st st′ eq eq′
+      ~-pair T₁.~refl (W₂.determinism st₂ st₂′)
+    parWB .WellBehaved.labels {G} {G′} st stⱼ′ idle stᵢ ceq
       with pairView n₁ n₂ G
     ... | is-pair a b
       with pstep-inv n₁ n₂ {a = a} {b = b} st
-         | pstep-inv n₁ n₂ {a = a} {b = b} st′
-    ... | inj₁ (_ , st₁ , _) | inj₁ (_ , st₁′ , _) =
-      W₁.step-sort-det st₁ st₁′ eq eq′
-    ... | inj₁ (_ , st₁ , _) | inj₂ (_ , st₂′ , _) =
-      ⊥-elim (dis-recv₁ dis st₁ st₂′ (_ , _ , eq) (_ , eq′))
-    ... | inj₂ (_ , st₂ , _) | inj₁ (_ , st₁′ , _) =
-      ⊥-elim (dis-recv₂ dis st₁′ st₂ (_ , _ , eq) (_ , eq′))
-    ... | inj₂ (_ , st₂ , _) | inj₂ (_ , st₂′ , _) =
-      W₂.step-sort-det st₂ st₂′ eq eq′
-    parWB .WellBehaved.no-new-branch/step {G} {G′} st idle stᵢ stⱼ′ ceq
-      with pairView n₁ n₂ G
-    ... | is-pair a b
-      with pstep-inv n₁ n₂ {a = a} {b = b} st
-    parWB .WellBehaved.no-new-branch/step _ idle stᵢ stⱼ′ ceq
+    parWB .WellBehaved.labels _ stⱼ′ idle stᵢ ceq
       | is-pair a b | inj₁ (a′ , st₁ , refl)
       with pstep-inv n₁ n₂ {a = a′} {b = b} stⱼ′
     ... | inj₂ (bⱼ , st₂ⱼ , _) =
@@ -199,9 +185,9 @@ module Definitions.Graph.NetworkWB (N : ℕ) where
     ...   | inj₂ (_ , st₂ᵢ , _) =
       ⊥-elim (dis-¬share dis st₁ⱼ st₂ᵢ ceq)
     ...   | inj₁ (_ , st₁ᵢ , _) =
-      let aⱼ₀ , st₁ⱼ₀ = W₁.no-new-branch/step st₁ idle st₁ᵢ st₁ⱼ ceq
+      let aⱼ₀ , st₁ⱼ₀ = W₁.labels st₁ st₁ⱼ idle st₁ᵢ ceq
       in mkPair aⱼ₀ b , stepL {a = a} {a′ = aⱼ₀} b st₁ⱼ₀
-    parWB .WellBehaved.no-new-branch/step _ idle stᵢ stⱼ′ ceq
+    parWB .WellBehaved.labels _ stⱼ′ idle stᵢ ceq
       | is-pair a b | inj₂ (b′ , st₂ , refl)
       with pstep-inv n₁ n₂ {a = a} {b = b′} stⱼ′
     ... | inj₁ (aⱼ , st₁ⱼ , _) =
@@ -211,15 +197,15 @@ module Definitions.Graph.NetworkWB (N : ℕ) where
     ...   | inj₁ (_ , st₁ᵢ , _) =
       ⊥-elim (dis-¬share dis st₁ᵢ st₂ⱼ (sym ceq))
     ...   | inj₂ (_ , st₂ᵢ , _) =
-      let bⱼ₀ , st₂ⱼ₀ = W₂.no-new-branch/step st₂ idle st₂ᵢ st₂ⱼ ceq
+      let bⱼ₀ , st₂ⱼ₀ = W₂.labels st₂ st₂ⱼ idle st₂ᵢ ceq
       in mkPair a bⱼ₀ , stepR {b = b} {b′ = bⱼ₀} a st₂ⱼ₀
-    parWB .WellBehaved.step-diamond {G} st st′ ind
+    parWB .WellBehaved.diamond {G} st st′ ind
       with pairView n₁ n₂ G
     ... | is-pair a b
       with pstep-inv n₁ n₂ {a = a} {b = b} st
          | pstep-inv n₁ n₂ {a = a} {b = b} st′
     ... | inj₁ (a₁ , st₁ , refl) | inj₁ (a₂ , st₁′ , refl) =
-      let a₃ , a₄ , d₁ , d₂ , pa = W₁.step-diamond st₁ st₁′ ind
+      let a₃ , a₄ , d₁ , d₂ , pa = W₁.diamond st₁ st₁′ ind
       in mkPair a₃ b , mkPair a₄ b
        , stepL {a = a₁} {a′ = a₃} b d₁ , stepL {a = a₂} {a′ = a₄} b d₂
        , ~-pair pa T₂.~refl
@@ -233,7 +219,7 @@ module Definitions.Graph.NetworkWB (N : ℕ) where
       , stepL {a = a} {a′ = a₂} b₁ st₁′ , stepR {b = b} {b′ = b₁} a₂ st₂
       , T∥.~refl
     ... | inj₂ (b₁ , st₂ , refl) | inj₂ (b₂ , st₂′ , refl) =
-      let b₃ , b₄ , d₁ , d₂ , pb = W₂.step-diamond st₂ st₂′ ind
+      let b₃ , b₄ , d₁ , d₂ , pb = W₂.diamond st₂ st₂′ ind
       in mkPair a b₃ , mkPair a b₄
        , stepR {b = b₁} {b′ = b₃} a d₁ , stepR {b = b₂} {b′ = b₄} a d₂
        , ~-pair T₁.~refl pb
@@ -256,23 +242,23 @@ module Definitions.Graph.NetworkWB (N : ℕ) where
     ... | is-pair a b with pstep-inv n₁ n₂ {a = a} {b = b} st
     ... | inj₁ (_ , st₁ , _) = S₁.balanced st₁
     ... | inj₂ (_ , st₂ , _) = S₂.balanced st₂
-    parSync .Synchronous.no-new-comm/step {G} {G′} st idle stγ
+    parSync .Synchronous.communications {G} {G′} st stγ idle
       with pairView n₁ n₂ G
     ... | is-pair a b
       with pstep-inv n₁ n₂ {a = a} {b = b} st
-    parSync .Synchronous.no-new-comm/step _ idle stγ
+    parSync .Synchronous.communications _ stγ idle
       | is-pair a b | inj₁ (a′ , st₁ , refl)
       with pstep-inv n₁ n₂ {a = a′} {b = b} stγ
     ... | inj₂ (bγ , st₂γ , _) =
       mkPair a bγ , stepR {b = b} {b′ = bγ} a st₂γ
     ... | inj₁ (aγ , st₁γ , _) =
-      let aγ₀ , st₁γ₀ = S₁.no-new-comm/step st₁ idle st₁γ
+      let aγ₀ , st₁γ₀ = S₁.communications st₁ st₁γ idle
       in mkPair aγ₀ b , stepL {a = a} {a′ = aγ₀} b st₁γ₀
-    parSync .Synchronous.no-new-comm/step _ idle stγ
+    parSync .Synchronous.communications _ stγ idle
       | is-pair a b | inj₂ (b′ , st₂ , refl)
       with pstep-inv n₁ n₂ {a = a} {b = b′} stγ
     ... | inj₁ (aγ , st₁γ , _) =
       mkPair aγ b , stepL {a = a} {a′ = aγ} b st₁γ
     ... | inj₂ (bγ , st₂γ , _) =
-      let bγ₀ , st₂γ₀ = S₂.no-new-comm/step st₂ idle st₂γ
+      let bγ₀ , st₂γ₀ = S₂.communications st₂ st₂γ idle
       in mkPair a bγ₀ , stepR {b = b} {b′ = bγ₀} a st₂γ₀

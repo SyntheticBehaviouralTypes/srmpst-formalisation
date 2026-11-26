@@ -30,9 +30,18 @@ module Definitions.Behav where
     open Definitions.Actions N
     open Definitions.Common N
 
+    infix 4 _∥_ _⋄_
+
     field
       Behav : Set
       _-<_>->_ : Behav → Action → Behav → Set
+      -- Concurrent actions: `Synchronous`'s `communications` asks that a
+      -- step never enables a concurrent one.
+      _∥_ : Action → Action → Set
+      -- Independent actions: `WellBehaved`'s `diamond` asks that two
+      -- independent steps from one state commute.
+      _⋄_ : Action → Action → Set
+      ∥⊆⋄ : ∀ {α β} → α ∥ β → α ⋄ β
 
     -- Traces.
 
@@ -273,76 +282,79 @@ module Definitions.Behav where
       → lookup Δ′ X ~ G
     lookup/~ᵛ Δ~Δ′ X = ~trans (~sym (Pointwise.lookup Δ~Δ′ X))
 
+  -- The basic independence is included in the theory's.  The actions are
+  -- explicit: on a concrete theory `_⋄_` unfolds, and implicit ones
+  -- could not be inferred where such a proof is passed.
+  Basic⋄ : ∀ {N} → BTheory N → Set
+  Basic⋄ {N} B =
+    ∀ α β → Definitions.Actions._⋄ᵇ_ N α β → BTheory._⋄_ B α β
+
+  -- The theory's relations contain the basic ones: the safety proofs
+  -- commute and swap steps role by role.
+  record Basic {N : ℕ} (B : BTheory N) : Set where
+    field
+      basic-∥ :
+        ∀ α β → Definitions.Actions._∥ᵇ_ N α β → BTheory._∥_ B α β
+      basic-⋄ : Basic⋄ B
+
   record WellBehaved {N : ℕ} (B : BTheory N) : Set₁ where
     open Definitions.Actions N
     open Definitions.Common N
     open BTheory B
 
     field
-      -- A receiver of `α` that takes part in `α′` makes them one
-      -- communication.
-
-      -- (`overlap` would be the natural name, but it is an Agda keyword.)
-      recv-overlap :
-        ∀ {G α α′ G′ G″ Q}
-        → G -< α  >-> G′
-        → G -< α′ >-> G″
-        → Recv α Q
-        → Q ∈α α′
-        → comm α ≡ comm α′
-
       -- Up to `~`: in a view, one action may reach two bisimilar states.
-      step-deterministic :
-        ∀ {G α G′ G″}
-        → G -< α >-> G′
-        → G -< α >-> G″
-        → G′ ~ G″
+      determinism :
+        ∀ {G α G₁ G₂}
+        → G -< α >-> G₁
+        → G -< α >-> G₂
+        → G₁ ~ G₂
 
-      -- Sort determinism, for receive events only: a label fixes its sort.
-      step-sort-det :
-        ∀ {G G′ G″ α α′ P Q ℓ S T}
-        → G -< α >-> G′
-        → G -< α′ >-> G″
-        → ev α Q ≡ just ((？ P) # ℓ < S >)
-        → ev α′ Q ≡ just ((？ P) # ℓ < T >)
-        → S ≡ T
+      -- A receiver of `α₁` that takes part in `α₂` makes them one
+      -- communication.
+      choice :
+        ∀ {G α₁ α₂ G₁ G₂ Q}
+        → G -< α₁ >-> G₁
+        → G -< α₂ >-> G₂
+        → Recv α₁ Q
+        → Q ∈α α₂
+        → comm α₁ ≡ comm α₂
 
-      no-new-branch/step :
-        ∀ {G G′ Gᵢ Gⱼ′ β γ γ′}
-        → G -< β >-> G′
-        → (∀ Q → Recv γ Q → Q ∉α β)
-        → G  -< γ  >-> Gᵢ
-        → G′ -< γ′ >-> Gⱼ′
-        → comm γ′ ≡ comm γ
-        → ∃[ Gⱼ ] G -< γ′ >-> Gⱼ
+      diamond :
+        ∀ {G α₁ G₁ α₂ G₂}
+        → G -< α₁ >-> G₁
+        → G -< α₂ >-> G₂
+        → α₁ ⋄ α₂
+        → ∃[ G₃ ] ∃[ G₃′ ] (G₁ -< α₂ >-> G₃) × (G₂ -< α₁ >-> G₃′) × G₃ ~ G₃′
 
-      -- Diamond
+      -- `α₀` is a step of `α₂`'s communication from `G`.
+      labels :
+        ∀ {G G₁ G₀ G₂ α₁ α₀ α₂}
+        → G  -< α₁ >-> G₁
+        → G₁ -< α₂ >-> G₂
+        → α₁ ⋄ α₂
+        → G  -< α₀ >-> G₀
+        → comm α₂ ≡ comm α₀
+        → ∃[ G′ ] G -< α₂ >-> G′
 
-      step-diamond :
-        ∀ {G α G₁ α′ G₂}
-        → G -< α  >-> G₁
-        → G -< α′ >-> G₂
-        → α ⋄ α′
-        → ∃[ X ] ∃[ Y ] (G₁ -< α′ >-> X) × (G₂ -< α >-> Y) × X ~ Y
-
-    active-inactive/⋄ :
+    active-inactive/⋄ᵇ :
       ∀ {G Gα Gβ P α β}
       → G -< α >-> Gα
       → G -< β >-> Gβ
       → P ∈α α
       → P ∉α β
-      → α ⋄ β
-    active-inactive/⋄ {P = P} {α} {β} grα grβ P∈α P∉β =
+      → α ⋄ᵇ β
+    active-inactive/⋄ᵇ {P = P} {α} {β} grα grβ P∈α P∉β =
       ∈∉→≢ {P} {α} {β} P∈α P∉β
       ,
       (λ Q rQ Q∈β →
         P∉β
-          (comm-∈α {α} {β} {P} (recv-overlap {Q = Q} grα grβ rQ Q∈β) P∈α))
+          (comm-∈α {α} {β} {P} (choice {Q = Q} grα grβ rQ Q∈β) P∈α))
       ,
       (λ Q rQ Q∈α →
         P∉β
           (comm-∈α {α} {β} {P}
-            (≡-sym (recv-overlap {Q = Q} grβ grα rQ Q∈α)) P∈α))
+            (≡-sym (choice {Q = Q} grβ grα rQ Q∈α)) P∈α))
 
     -- If one receiver of `γ` is idle in `β`, all of them are: an active one
     -- would make `γ` and `β` the same communication.
@@ -355,81 +367,94 @@ module Definitions.Behav where
       → ∀ Q → Recv γ Q → Q ∉α β
     recv-idle/all {γ = γ} {β} {R} grγ grβ rR R∉β Q rQ Q∈β =
       R∉β
-        (comm-∈α {γ} {β} {R} (recv-overlap {Q = Q} grγ grβ rQ Q∈β)
+        (comm-∈α {γ} {β} {R} (choice {Q = Q} grγ grβ rQ Q∈β)
           (Recv→∈α {γ} {R} rR))
 
-    skip/advance :
-      ∀ {G G′ Gα P α}
-      → G -[¬ P ]->* G′
-      → G -< α >-> Gα
-      → P ∈αˢ α
-      → ∃[ G′α ] G′ -< α >-> G′α × ∃[ Z ] Gα -[¬ P ]->* Z × Z ~ G′α
-    skip/advance ε grα _ =
-      _ , grα , _ , ε , ~refl
-    skip/advance ((β , grβ , P∉β) ◅ run) grα P∈α@(X , X∈ , X∈α)
-      with step-diamond grα grβ
-             (active-inactive/⋄ grα grβ X∈α (∉αˢ-at {α = β} P∉β X∈))
-    ... | _ , _ , Gα↝X , Gβ↝Y , X~Y
-      with skip/advance run Gβ↝Y P∈α
-    ... | G′α , G′↝G′α , _ , runY , Z~G′α =
-      let _ , runX , Z~Z′ = run/~ (~sym X~Y) runY
-      in G′α , G′↝G′α , _ , (_ , Gα↝X , P∉β) ◅ runX
-       , ~trans (~sym Z~Z′) Z~G′α
+    -- Commuting an own step past others, role by role: through `_⋄ᵇ_`.
+    module _ (⋄⊆ : Basic⋄ B) where
 
-    no-new-branch/skip :
-      ∀ {G G′ Gᵢ Gⱼ′ γ γ′ P Q}
-      → G -[¬ P ]->* G′
-      → Q ∈ P
-      → Recv γ Q
-      → G  -< γ  >-> Gᵢ
-      → G′ -< γ′ >-> Gⱼ′
-      → comm γ′ ≡ comm γ
-      → ∃[ Gⱼ ] G -< γ′ >-> Gⱼ
-    no-new-branch/skip ε Q∈ rQ grᵢ grⱼ ceq =
-      _ , grⱼ
-    no-new-branch/skip {γ = γ} {Q = Q}
-      ((β , grβ , P∉β) ◅ run) Q∈ rQ grᵢ grⱼ′ ceq
-      with step-diamond grᵢ grβ
-             (active-inactive/⋄ grᵢ grβ (Recv→∈α {γ} {Q} rQ)
-               (∉αˢ-at {α = β} P∉β Q∈))
-    ... | _ , _ , _ , grᵢ′ , _
-      with no-new-branch/skip run Q∈ rQ grᵢ′ grⱼ′ ceq
-    ... | _ , grⱼ =
-      no-new-branch/step grβ
-        (recv-idle/all grᵢ grβ rQ (∉αˢ-at {α = β} P∉β Q∈)) grᵢ grⱼ ceq
+      skip/advance :
+        ∀ {G G′ Gα P α}
+        → G -[¬ P ]->* G′
+        → G -< α >-> Gα
+        → P ∈αˢ α
+        → ∃[ G′α ] G′ -< α >-> G′α × ∃[ Z ] Gα -[¬ P ]->* Z × Z ~ G′α
+      skip/advance ε grα _ =
+        _ , grα , _ , ε , ~refl
+      skip/advance ((β , grβ , P∉β) ◅ run) grα P∈α@(X , X∈ , X∈α)
+        with diamond grα grβ
+               (⋄⊆ _ _
+                 (active-inactive/⋄ᵇ grα grβ X∈α (∉αˢ-at {α = β} P∉β X∈)))
+      ... | _ , _ , Gα↝X , Gβ↝Y , X~Y
+        with skip/advance run Gβ↝Y P∈α
+      ... | G′α , G′↝G′α , _ , runY , Z~G′α =
+        let _ , runX , Z~Z′ = run/~ (~sym X~Y) runY
+        in G′α , G′↝G′α , _ , (_ , Gα↝X , P∉β) ◅ runX
+         , ~trans (~sym Z~Z′) Z~G′α
 
-    branch/before :
-      ∀ {G G′ Gᵢ Gⱼ′ γ γ′ P Q}
-      → (tr   : G -[¬ P ]->* G′)
-      → Q ∈ P
-      → Recv γ Q
-      → (grᵢ  : G  -< γ  >-> Gᵢ)
-      → (grⱼ′ : G′ -< γ′ >-> Gⱼ′)
-      → comm γ′ ≡ comm γ
-      → ∃[ Gⱼ ] (G -< γ′ >-> Gⱼ) × ∃[ H ] (Gⱼ -[¬ P ]->* H) × H ~ Gⱼ′
-    branch/before {γ = γ} {γ′} {Q = Q} tr Q∈ rQ grᵢ grⱼ′ ceq
-      with no-new-branch/skip tr Q∈ rQ grᵢ grⱼ′ ceq
-    ... | Gⱼ , grⱼ
-      with skip/advance tr grⱼ
-             (Q , Q∈ , comm-∈α {γ} {γ′} {Q} (≡-sym ceq) (Recv→∈α {γ} {Q} rQ))
-    ... | _ , grⱼ″ , H , trⱼ , H~Gⱼ″ =
-      Gⱼ , grⱼ , H , trⱼ , ~trans H~Gⱼ″ (step-deterministic grⱼ″ grⱼ′)
+      labels/skip :
+        ∀ {G G′ Gᵢ Gⱼ′ γ γ′ P Q}
+        → G -[¬ P ]->* G′
+        → Q ∈ P
+        → Recv γ Q
+        → G  -< γ  >-> Gᵢ
+        → G′ -< γ′ >-> Gⱼ′
+        → comm γ′ ≡ comm γ
+        → ∃[ Gⱼ ] G -< γ′ >-> Gⱼ
+      labels/skip ε Q∈ rQ grᵢ grⱼ ceq =
+        _ , grⱼ
+      labels/skip {γ = γ} {γ′} {Q = Q}
+        ((β , grβ , P∉β) ◅ run) Q∈ rQ grᵢ grⱼ′ ceq
+        with diamond grᵢ grβ
+               (⋄⊆ _ _
+                 (active-inactive/⋄ᵇ grᵢ grβ (Recv→∈α {γ} {Q} rQ)
+                   (∉αˢ-at {α = β} P∉β Q∈)))
+      ... | _ , _ , _ , grᵢ′ , _
+        with labels/skip run Q∈ rQ grᵢ′ grⱼ′ ceq
+      ... | _ , grⱼ =
+        labels grβ grⱼ
+          (⋄⊆ _ _
+            (⋄ᵇ-comm {β} {γ} {γ′} ceq
+              (∈∉→≢ {Q} {γ′} {β}
+                (comm-∈α {γ} {γ′} {Q} (≡-sym ceq) (Recv→∈α {γ} {Q} rQ))
+                (∉αˢ-at {α = β} P∉β Q∈))
+              (⋄ᵇ-sym {γ} {β}
+                (active-inactive/⋄ᵇ grᵢ grβ (Recv→∈α {γ} {Q} rQ)
+                  (∉αˢ-at {α = β} P∉β Q∈)))))
+          grᵢ ceq
 
-    -- Two receives by `Q`, one before and one after a run free of `Q`'s
-    -- process, are the same communication.
-    recv/same-comm :
-      ∀ {G G′ Gγ Gγ′ γ γ′ P Q}
-      → G -[¬ P ]->* G′
-      → Q ∈ P
-      → G -< γ >-> Gγ
-      → Recv γ Q
-      → G′ -< γ′ >-> Gγ′
-      → Recv γ′ Q
-      → comm γ′ ≡ comm γ
-    recv/same-comm {γ = γ} {Q = Q} tr Q∈ grγ rQ grγ′ rQ′
-      with skip/advance tr grγ (Q , Q∈ , Recv→∈α {γ} {Q} rQ)
-    ... | _ , grγ-at-G′ , _ =
-      recv-overlap {Q = Q} grγ′ grγ-at-G′ rQ′ (Recv→∈α {γ} {Q} rQ)
+      branch/before :
+        ∀ {G G′ Gᵢ Gⱼ′ γ γ′ P Q}
+        → (tr   : G -[¬ P ]->* G′)
+        → Q ∈ P
+        → Recv γ Q
+        → (grᵢ  : G  -< γ  >-> Gᵢ)
+        → (grⱼ′ : G′ -< γ′ >-> Gⱼ′)
+        → comm γ′ ≡ comm γ
+        → ∃[ Gⱼ ] (G -< γ′ >-> Gⱼ) × ∃[ H ] (Gⱼ -[¬ P ]->* H) × H ~ Gⱼ′
+      branch/before {γ = γ} {γ′} {Q = Q} tr Q∈ rQ grᵢ grⱼ′ ceq
+        with labels/skip tr Q∈ rQ grᵢ grⱼ′ ceq
+      ... | Gⱼ , grⱼ
+        with skip/advance tr grⱼ
+               (Q , Q∈ , comm-∈α {γ} {γ′} {Q} (≡-sym ceq) (Recv→∈α {γ} {Q} rQ))
+      ... | _ , grⱼ″ , H , trⱼ , H~Gⱼ″ =
+        Gⱼ , grⱼ , H , trⱼ , ~trans H~Gⱼ″ (determinism grⱼ″ grⱼ′)
+
+      -- Two receives by `Q`, one before and one after a run free of `Q`'s
+      -- process, are the same communication.
+      recv/same-comm :
+        ∀ {G G′ Gγ Gγ′ γ γ′ P Q}
+        → G -[¬ P ]->* G′
+        → Q ∈ P
+        → G -< γ >-> Gγ
+        → Recv γ Q
+        → G′ -< γ′ >-> Gγ′
+        → Recv γ′ Q
+        → comm γ′ ≡ comm γ
+      recv/same-comm {γ = γ} {Q = Q} tr Q∈ grγ rQ grγ′ rQ′
+        with skip/advance tr grγ (Q , Q∈ , Recv→∈α {γ} {Q} rQ)
+      ... | _ , grγ-at-G′ , _ =
+        choice {Q = Q} grγ′ grγ-at-G′ rQ′ (Recv→∈α {γ} {Q} rQ)
 
   -- Every step is one multicast.
   record Balanced {N : ℕ} (B : BTheory N) : Set₁ where
@@ -526,12 +551,12 @@ module Definitions.Behav where
         → G -< α >-> G′
         → ∃[ P ] ∃[ Qs ] ∃[ c ] P ∉ Qs × Nonempty Qs × α ≡ P ⟶ Qs # c
 
-      no-new-comm/step :
-        ∀ {G G′ Gγ β γ}
-        → G -< β >-> G′
-        → (∀ X → X ∈α γ → X ∉α β)
-        → G′ -< γ >-> Gγ
-        → ∃[ Gγ′ ] G -< γ >-> Gγ′
+      communications :
+        ∀ {G G₁ G₂ α₁ α₂}
+        → G  -< α₁ >-> G₁
+        → G₁ -< α₂ >-> G₂
+        → α₁ ∥ α₂
+        → ∃[ G′ ] G -< α₂ >-> G′
 
     bal : Balanced B
     bal = record { balanced = balanced }

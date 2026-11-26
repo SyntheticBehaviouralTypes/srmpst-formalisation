@@ -31,7 +31,8 @@ module Check.TypeCheck (N : ℕ) where
 
     open Typing.MPST wb
     open import Definitions.Typing.Alg wb using (alg/mono)
-    open import Definitions.Typing.AlgNorm wb using (typing⇒alg)
+    -- A graph's independence is `_⋄ᵇ_` itself.
+    open import Definitions.Typing.AlgNorm wb (λ _ _ i → i) using (typing⇒alg)
     open import Definitions.Typing.AlgDeclarative wb using (alg⇒typing)
     open Check.Alg.AlgCheck N G wb using (alg?)
 

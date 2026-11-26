@@ -1,7 +1,6 @@
 {-# OPTIONS --guardedness #-}
 
 open import Data.Fin using (Fin)
-  renaming (_≟_ to _≟Fin_)
 import Data.Fin.Properties as Fin
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; [])
@@ -17,17 +16,15 @@ open import Data.Product
   using (_×_; _,_; proj₁; proj₂; Σ-syntax)
 open import Data.Fin.Subset using (_∉_; Nonempty)
 open import Data.Fin.Subset.Properties using (_∈?_; nonempty?)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Unit using (⊤; tt)
+open import Data.Maybe using (just; nothing)
 open import Data.Bool using (T)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; subst; subst₂)
+  using (_≡_; _≢_; refl; sym; trans; subst)
 open import Relation.Nullary using (Dec; yes; no; ¬?)
 open import Relation.Nullary.Decidable using (map′; T?; _×?_; _→?_)
 
 open import Definitions.Behav using (BTheory; WellBehaved; Synchronous)
-open import Definitions.Expr using (_≟Sort_)
 
 module Definitions.Graph.WellBehaved (N : ℕ) where
 
@@ -45,7 +42,7 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
   BisimDec : Graph → Set
   BisimDec G = ∀ s t → Dec (Bisimilar G s t)
 
-  -- Up to `~`, as `WellBehaved.step-deterministic` is.
+  -- Up to `~`, as `WellBehaved.determinism` is.
   SameTarget : (G : Graph) → Edge (size G) → Edge (size G) → Set
   SameTarget G (α , t) (α′ , t′) = α ≡ α′ → Bisimilar G t t′
 
@@ -80,50 +77,6 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
   recvCoherent/refl : ∀ {n} (edge : Edge n) → RecvCoherent edge edge
   recvCoherent/refl _ _ _ _ = refl
 
-  -- Two receive events at one participant, from the same sender, agree on
-  -- their choices as `F` says; any other pair of events is unconstrained.
-  AgreeOn : (Choice → Choice → Set) → Maybe Event → Maybe Event → Set
-  AgreeOn F (just ((？ P) # c)) (just ((？ P′) # c′)) = P ≡ P′ → F c c′
-  AgreeOn F _ _ = ⊤
-
-  agreeOn? :
-    ∀ {F} → (∀ c c′ → Dec (F c c′)) → ∀ x y → Dec (AgreeOn F x y)
-  agreeOn? F? (just ((？ P) # c)) (just ((？ P′) # c′)) =
-    (P ≟Fin P′) →? F? c c′
-  agreeOn? F? nothing            _                   = yes tt
-  agreeOn? F? (just ((! _) # _)) _                   = yes tt
-  agreeOn? F? (just ((？ _) # _)) nothing             = yes tt
-  agreeOn? F? (just ((？ _) # _)) (just ((! _) # _))  = yes tt
-
-  agreeOn/refl : ∀ {F} → (∀ c → F c c) → ∀ x → AgreeOn F x x
-  agreeOn/refl r nothing            = tt
-  agreeOn/refl r (just ((! _) # _)) = tt
-  agreeOn/refl r (just ((？ _) # c)) = λ _ → r c
-
-  SameOn : (Choice → Choice → Set) → Edge n → Edge n → Set
-  SameOn F (α , _) (α′ , _) = ∀ Q → AgreeOn F (ev α Q) (ev α′ Q)
-
-  sameOn? :
-    ∀ {F} → (∀ c c′ → Dec (F c c′))
-    → (left right : Edge n) → Dec (SameOn F left right)
-  sameOn? F? (α , _) (α′ , _) =
-    Fin.all? λ Q → agreeOn? F? (ev α Q) (ev α′ Q)
-
-  sameOn/refl : ∀ {F} → (∀ c → F c c) → ∀ {n} (edge : Edge n) → SameOn F edge edge
-  sameOn/refl r (α , _) Q = agreeOn/refl r (ev α Q)
-
-  -- Same sender and label: same sort.
-  SortF : Choice → Choice → Set
-  SortF c c′ = choiceKey c ≡ choiceKey c′ → Choice.sort c ≡ Choice.sort c′
-
-  sortF? : ∀ c c′ → Dec (SortF c c′)
-  sortF? c c′ =
-    (choiceKey c ≟ChoiceKey choiceKey c′) →?
-      (Choice.sort c ≟Sort Choice.sort c′)
-
-  SameSort : Edge n → Edge n → Set
-  SameSort = SameOn SortF
-
   Available : ∀ {n} → Action → List (Edge n) → Set
   Available α = Any.Any (λ edge → proj₁ edge ≡ α)
 
@@ -141,57 +94,57 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
   available/target available with find available
   ... | (_ , t) , member , refl = t , member
 
-  NoNewAfter :
+  CommunicationsAfter :
     (G : Graph) → State G → Edge (size G) → Set
-  NoNewAfter G s (β , t) =
+  CommunicationsAfter G s (β , t) =
     All
       (λ where
         (γ , _) →
-          (∀ X → X ∈α γ → X ∉α β)
+          β ∥ᵇ γ
             → Available γ (edges G s))
       (edges G t)
 
-  noNewAfter? :
+  communicationsAfter? :
     (G : Graph) (s : State G) (edge : Edge (size G))
-    → Dec (NoNewAfter G s edge)
-  noNewAfter? G s (β , t) =
+    → Dec (CommunicationsAfter G s edge)
+  communicationsAfter? G s (β , t) =
     All.all?
       (λ where
         (γ , _) →
-          Fin.all? (λ X → (X ∈α? γ) →? (X ∉α? β))
+          (¬? (β ≟Action γ) ×? Fin.all? (λ X → (X ∈α? γ) →? (X ∉α? β)))
           →? available? γ (edges G s))
       (edges G t)
 
-  NoNewBranchAfter :
+  LabelsAfter :
     (G : Graph) → State G → Edge (size G) → Set
-  NoNewBranchAfter G s (β , t) =
+  LabelsAfter G s (β , t) =
     All
       (λ where
-        (α , _) →
-          (∀ Q → Recv α Q → Q ∉α β)
+        (α′ , _) →
+          β ⋄ᵇ α′
             → All
                 (λ where
-                  (α′ , _) →
+                  (α , _) →
                     comm α′ ≡ comm α
                       → Available α′ (edges G s))
-                (edges G t))
-      (edges G s)
+                (edges G s))
+      (edges G t)
 
-  noNewBranchAfter? :
+  labelsAfter? :
     (G : Graph) (s : State G) (edge : Edge (size G))
-    → Dec (NoNewBranchAfter G s edge)
-  noNewBranchAfter? G s (β , t) =
+    → Dec (LabelsAfter G s edge)
+  labelsAfter? G s (β , t) =
     All.all?
       (λ where
-        (α , _) →
-          Fin.all? (λ Q → Recv? α Q →? (Q ∉α? β)) →?
+        (α′ , _) →
+          (β ⋄ᵇ? α′) →?
             All.all?
               (λ where
-                (α′ , _) →
+                (α , _) →
                   (comm α′ ≟Comm comm α) →?
                     available? α′ (edges G s))
-              (edges G t))
-      (edges G s)
+              (edges G s))
+      (edges G t)
 
   -- Both closings exist and their targets are bisimilar.
   Completion :
@@ -234,15 +187,15 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
   Commutes :
     (G : Graph) → Edge (size G) → Edge (size G) → Set
   Commutes G (α , t) (β , u) =
-    α ⋄ β → Completion G (α , t) (β , u)
+    α ⋄ᵇ β → Completion G (α , t) (β , u)
 
   commutes? :
     (G : Graph) → BisimDec G → (left right : Edge (size G))
     → Dec (Commutes G left right)
   commutes? G bisimT? left@(α , _) right@(β , _) =
-    (α ⋄? β) →? completion? G bisimT? left right
+    (α ⋄ᵇ? β) →? completion? G bisimT? left right
 
-  -- Vacuous: `⋄` includes `≢`.
+  -- Vacuous: `⋄ᵇ` includes `≢`.
   commutes/refl : ∀ {G} (edge : Edge (size G)) → Commutes G edge edge
   commutes/refl _ (α≢α , _) = ⊥-elim (α≢α refl)
 
@@ -290,54 +243,45 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
 
   record LocalConditions (G : Graph) : Set where
     field
-      deterministic :
+      determinism :
         ∀ s → AllPairs (SameTarget G) (edges G s)
 
-      recv-coherent :
+      choice :
         ∀ s → AllPairs (Both RecvCoherent) (edges G s)
 
-      same-sort :
-        ∀ s → AllPairs (Both SameSort) (edges G s)
-
-      no-new-branch :
-        ∀ s → All (NoNewBranchAfter G s) (edges G s)
+      labels :
+        ∀ s → All (LabelsAfter G s) (edges G s)
 
       diamond :
         ∀ s → AllPairs (Both (Commutes G)) (edges G s)
 
   open LocalConditions
 
-  deterministicConditions? :
+  determinismConditions? :
     (G : Graph) → BisimDec G
     → Dec (∀ s → AllPairs (SameTarget G) (edges G s))
-  deterministicConditions? G bisimT? =
+  determinismConditions? G bisimT? =
     Fin.all? (λ s → Pairs.allPairs? (sameTarget? {G} bisimT?) (edges G s))
 
-  recvConditions? :
+  choiceConditions? :
     (G : Graph)
     → Dec (∀ s → AllPairs (Both RecvCoherent) (edges G s))
-  recvConditions? G =
+  choiceConditions? G =
     Fin.all?
       (λ s → Pairs.allPairs? (both? recvCoherent?) (edges G s))
 
-  sortConditions? :
-    (G : Graph) → Dec (∀ s → AllPairs (Both SameSort) (edges G s))
-  sortConditions? G =
+  communicationsConditions? :
+    (G : Graph) → Dec (∀ s → All (CommunicationsAfter G s) (edges G s))
+  communicationsConditions? G =
     Fin.all?
-      (λ s → Pairs.allPairs? (both? (sameOn? sortF?)) (edges G s))
+      (λ s → All.all? (communicationsAfter? G s) (edges G s))
 
-  noNewCommConditions? :
-    (G : Graph) → Dec (∀ s → All (NoNewAfter G s) (edges G s))
-  noNewCommConditions? G =
-    Fin.all?
-      (λ s → All.all? (noNewAfter? G s) (edges G s))
-
-  noNewBranchConditions? :
+  labelsConditions? :
     (G : Graph)
-    → Dec (∀ s → All (NoNewBranchAfter G s) (edges G s))
-  noNewBranchConditions? G =
+    → Dec (∀ s → All (LabelsAfter G s) (edges G s))
+  labelsConditions? G =
     Fin.all?
-      (λ s → All.all? (noNewBranchAfter? G s) (edges G s))
+      (λ s → All.all? (labelsAfter? G s) (edges G s))
 
   diamondConditions? :
     (G : Graph) → BisimDec G
@@ -350,21 +294,18 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
     (G : Graph) → BisimDec G → Dec (LocalConditions G)
   localConditionsWith? G bisimT? =
     map′
-      (λ (deterministic′ , recv′ , sort′ , no-branch′ , diamond′) →
+      (λ (determinism′ , choice′ , labels′ , diamond′) →
          record
-           { deterministic = deterministic′
-           ; recv-coherent = recv′
-           ; same-sort = sort′
-           ; no-new-branch = no-branch′
+           { determinism = determinism′
+           ; choice = choice′
+           ; labels = labels′
            ; diamond = diamond′
            })
       (λ c →
-         deterministic c , recv-coherent c , same-sort c
-         , no-new-branch c , diamond c)
-      (deterministicConditions? G bisimT?
-        ×? recvConditions? G
-        ×? sortConditions? G
-        ×? noNewBranchConditions? G
+         determinism c , choice c , labels c , diamond c)
+      (determinismConditions? G bisimT?
+        ×? choiceConditions? G
+        ×? labelsConditions? G
         ×? diamondConditions? G bisimT?)
 
   -- The matrix is computed once, as a bound argument.
@@ -379,95 +320,73 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
       shared mat eqv s t =
         subst (λ b → Dec (T b)) (eqv s t) (T? (related G mat s t))
 
-  step-deterministic/sound :
+  determinism/sound :
     ∀ {G s α t t′}
     → BisimulationCorrect G
     → (conditions : LocalConditions G)
     → _-<_>->_ {G} s α t
     → _-<_>->_ {G} s α t′
     → BTheory._~_ (graphTheory G) t t′
-  step-deterministic/sound {G = G} {s = s} correct conditions gr gr′ =
+  determinism/sound {G = G} {s = s} correct conditions gr gr′ =
     Equivalence.to correct
       (allPairs/member
         (λ _ _ → Equivalence.from correct ~refl)
         (λ same eq →
           Equivalence.from correct
             (~sym (Equivalence.to correct (same (sym eq)))))
-        (deterministic conditions s)
+        (determinism conditions s)
         (step⇒listed gr)
         (step⇒listed gr′)
         refl)
     where open BTheory (graphTheory G) using (~refl; ~sym)
 
-  recv-coherent/sound :
+  choice/sound :
     ∀ {G s α α′ t t′}
     → (conditions : LocalConditions G)
     → _-<_>->_ {G} s α t
     → _-<_>->_ {G} s α′ t′
     → ∀ {Q} → Recv α Q → Q ∈α α′
     → comm α ≡ comm α′
-  recv-coherent/sound
+  choice/sound
     {G = G} {s = s} conditions gr gr′ {Q} rQ included =
     allPairs/both {R = RecvCoherent} recvCoherent/refl
-      (recv-coherent conditions s)
+      (choice conditions s)
       (step⇒listed gr) (step⇒listed gr′)
       Q rQ included
 
-  same-sort/sound :
-    ∀ {G s α α′ t t′}
-    → (conditions : LocalConditions G)
-    → _-<_>->_ {G} s α t
-    → _-<_>->_ {G} s α′ t′
-    → ∀ Q → AgreeOn SortF (ev α Q) (ev α′ Q)
-  same-sort/sound {G = G} {s = s} conditions gr gr′ =
-    allPairs/both {R = SameSort} (sameOn/refl λ _ _ → refl)
-      (same-sort conditions s)
-      (step⇒listed gr) (step⇒listed gr′)
-
-  step-sort-det/sound :
-    ∀ {G s t t′ α α′ P Q i S T}
-    → (conditions : LocalConditions G)
-    → _-<_>->_ {G} s α t
-    → _-<_>->_ {G} s α′ t′
-    → ev α Q ≡ just ((？ P) # i < S >)
-    → ev α′ Q ≡ just ((？ P) # i < T >)
-    → S ≡ T
-  step-sort-det/sound {Q = Q} conditions gr gr′ eq eq′ =
-    subst₂ (AgreeOn SortF) eq eq′ (same-sort/sound conditions gr gr′ Q) refl refl
-
-  no-new-branch/sound :
+  labels/sound :
     ∀ {G s t u v β γ γ′}
     → (conditions : LocalConditions G)
     → _-<_>->_ {G} s β t
-    → (∀ Q → Recv γ Q → Q ∉α β)
-    → _-<_>->_ {G} s γ u
     → _-<_>->_ {G} t γ′ v
+    → β ⋄ᵇ γ′
+    → _-<_>->_ {G} s γ u
     → comm γ′ ≡ comm γ
     → Σ[ w ∈ State G ] _-<_>->_ {G} s γ′ w
-  no-new-branch/sound
-    {G = G} {s = s} conditions grβ idle grᵢ grⱼ ceq =
+  labels/sound
+    {G = G} {s = s} conditions grβ grⱼ idle grᵢ ceq =
     let after =
           All.lookup
-            (no-new-branch conditions s)
+            (labels conditions s)
             (step⇒listed grβ)
-        branches =
-          All.lookup after (step⇒listed grᵢ) idle
+        sources =
+          All.lookup after (step⇒listed grⱼ) idle
         available =
-          All.lookup branches (step⇒listed grⱼ) ceq
+          All.lookup sources (step⇒listed grᵢ) ceq
         target , member = available/target available
     in target , listed⇒step member
 
-  step-diamond/sound :
+  diamond/sound :
     ∀ {G s t u α β}
     → BisimulationCorrect G
     → (conditions : LocalConditions G)
     → _-<_>->_ {G} s α t
     → _-<_>->_ {G} s β u
-    → α ⋄ β
+    → α ⋄ᵇ β
     → Σ[ v ∈ State G ] Σ[ w ∈ State G ]
         _-<_>->_ {G} t β v × _-<_>->_ {G} u α w
           × BTheory._~_ (graphTheory G) v w
-  step-diamond/sound {G = G} {s = s} correct conditions grα grβ independent =
+  diamond/sound {G = G} {s = s} correct conditions grα grβ independent =
     let v , w , grv , grw , vw =
           completion/sound
             (allPairs/both {R = Commutes G} (commutes/refl {G = G})
@@ -481,11 +400,10 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
     → WellBehaved (graphTheory G)
   wellBehaved G correct conditions =
     record
-      { recv-overlap = λ gr gr′ → recv-coherent/sound conditions gr gr′
-      ; step-deterministic = step-deterministic/sound correct conditions
-      ; step-sort-det = step-sort-det/sound conditions
-      ; no-new-branch/step = no-new-branch/sound conditions
-      ; step-diamond = step-diamond/sound correct conditions
+      { choice = λ gr gr′ → choice/sound conditions gr gr′
+      ; determinism = determinism/sound correct conditions
+      ; labels = labels/sound conditions
+      ; diamond = diamond/sound correct conditions
       }
 
   -- ══════════════════════════════════════════════════════════════════
@@ -529,19 +447,19 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
       balanced :
         ∀ s → All BalancedEdge (edges G s)
 
-      no-new-comm :
-        ∀ s → All (NoNewAfter G s) (edges G s)
+      communications :
+        ∀ s → All (CommunicationsAfter G s) (edges G s)
 
   open SyncConditions
 
   syncConditions? : (G : Graph) → Dec (SyncConditions G)
   syncConditions? G =
     map′
-      (λ (balanced′ , no-new′) →
-         record { balanced = balanced′ ; no-new-comm = no-new′ })
-      (λ c → balanced c , no-new-comm c)
+      (λ (balanced′ , communications′) →
+         record { balanced = balanced′ ; communications = communications′ })
+      (λ c → balanced c , communications c)
       (Fin.all? (λ s → All.all? balanced? (edges G s))
-        ×? noNewCommConditions? G)
+        ×? communicationsConditions? G)
 
   balanced/sound :
     ∀ {G s α t}
@@ -552,18 +470,18 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
   balanced/sound {G = G} {s = s} conditions gr =
     All.lookup (balanced conditions s) (step⇒listed gr)
 
-  no-new-comm/sound :
+  communications/sound :
     ∀ {G s t u β γ}
     → (conditions : SyncConditions G)
     → _-<_>->_ {G} s β t
-    → (∀ X → X ∈α γ → X ∉α β)
     → _-<_>->_ {G} t γ u
+    → β ∥ᵇ γ
     → Σ[ v ∈ State G ] _-<_>->_ {G} s γ v
-  no-new-comm/sound
-    {G = G} {s = s} conditions grβ idle grγ =
+  communications/sound
+    {G = G} {s = s} conditions grβ grγ idle =
     let after =
           All.lookup
-            (no-new-comm conditions s)
+            (communications conditions s)
             (step⇒listed grβ)
         available =
           All.lookup after (step⇒listed grγ) idle
@@ -575,5 +493,5 @@ module Definitions.Graph.WellBehaved (N : ℕ) where
   synchronous G conditions =
     record
       { balanced = balanced/sound conditions
-      ; no-new-comm/step = no-new-comm/sound conditions
+      ; communications = communications/sound conditions
       }

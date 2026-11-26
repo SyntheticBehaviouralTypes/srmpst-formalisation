@@ -77,3 +77,6 @@ module Definitions.Graph.Core (N : ℕ) where
   graphTheory : Graph → BTheory N
   graphTheory G .BTheory.Behav = State G
   graphTheory G .BTheory._-<_>->_ = _-<_>->_ {G}
+  graphTheory G .BTheory._∥_ = _∥ᵇ_
+  graphTheory G .BTheory._⋄_ = _⋄ᵇ_
+  graphTheory G .BTheory.∥⊆⋄ = ∥ᵇ⇒⋄ᵇ

@@ -256,8 +256,9 @@ module Three where
     _ : view g AB ≡ ok
     _ = refl
     -- `A⟶C` is internal, so {A,C}'s view sends `A⟶B` with label `value` at
-    -- sort nat and at sort bool: non-deterministic, and no order helps.
-    _ : view g AC ≡ notWB
+    -- sort nat and at sort bool: two actions of one choice, since the sort
+    -- is part of the action.  The process picks the sort as it sends.
+    _ : view g AC ≡ ok
     _ = refl
     _ : view g BC ≡ ok
     _ = refl

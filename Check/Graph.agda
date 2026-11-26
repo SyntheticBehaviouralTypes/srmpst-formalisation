@@ -11,7 +11,7 @@ open import Data.Vec using () renaming (lookup to lu)
 open import Relation.Nullary using (Dec)
 open import Relation.Nullary.Decidable using (toWitness; True)
 
-open import Definitions.Behav using (WellBehaved; Synchronous)
+open import Definitions.Behav using (WellBehaved; Synchronous; Basic)
 open import Definitions.Typing.Declarative using (module Sessions)
 import Check.View
 
@@ -36,6 +36,11 @@ module Check.Graph (N : ℕ) where
 
   sync-of : (WR : WBGraph) → Synchronous (graphTheory (underlying (proj₁ WR)))
   sync-of WR = toWitness (proj₂ (proj₂ WR))
+
+  -- A graph's relations are the basic ones.
+  basic-of : (WR : WBGraph) → Basic (graphTheory (underlying (proj₁ WR)))
+  basic-of _ = record
+    { basic-∥ = λ _ _ c → c ; basic-⋄ = λ _ _ i → i }
 
   buildG :
     (OG : OpenGraph 0)

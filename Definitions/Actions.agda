@@ -140,12 +140,29 @@ module Definitions.Actions (N : ℕ) where
   ... | just ((! Qs) # c) = yes (Qs , c , refl)
   ... | just ((？ P) # c)  = no λ { (_ , _ , ()) }
 
-  infix 4 _⋄_
+  infix 4 _⋄ᵇ_ _∥ᵇ_
 
-  -- Independence: distinct actions, no receiver of either taking part in
-  -- the other.
-  _⋄_ : Action → Action → Set
-  α ⋄ β = α ≢ β × (∀ Q → Recv α Q → Q ∉α β) × (∀ Q → Recv β Q → Q ∉α α)
+  -- Basic independence: distinct actions, no receiver of either taking
+  -- part in the other.
+  _⋄ᵇ_ : Action → Action → Set
+  α ⋄ᵇ β = α ≢ β × (∀ Q → Recv α Q → Q ∉α β) × (∀ Q → Recv β Q → Q ∉α α)
+
+  -- No participant of `β` takes part in `α`: the concurrency of a basic
+  -- theory, where every role may be its own process.
+  Apart : Action → Action → Set
+  Apart α β = ∀ Z → Z ∈α β → Z ∉α α
+
+  -- Basic concurrency: distinct actions sharing no participant.  (`Apart`
+  -- alone would also relate an action without participants to itself.)
+  _∥ᵇ_ : Action → Action → Set
+  α ∥ᵇ β = α ≢ β × Apart α β
+
+  -- Basic concurrency is included in basic independence.
+  ∥ᵇ⇒⋄ᵇ : ∀ {α β} → α ∥ᵇ β → α ⋄ᵇ β
+  ∥ᵇ⇒⋄ᵇ {α} {β} (α≢β , apart) =
+    α≢β
+    , (λ Q rQ Q∈β → apart Q Q∈β (Recv→∈α {α} {Q} rQ))
+    , (λ Q rQ → apart Q (Recv→∈α {β} {Q} rQ))
 
   -- The balanced multicast: P sends c to every Q ∈ Qs, each receives it.
   ⟶-at : Part → PartSet → Choice → Part → Maybe Event
@@ -220,3 +237,18 @@ module Definitions.Actions (N : ℕ) where
   comm-∈α : ∀ {α α′ Q} → comm α ≡ comm α′ → Q ∈α α → Q ∈α α′
   comm-∈α ceq ((sh # c) , eq) with comm-ev ceq eq
   ... | c′ , eq′ = (sh # c′) , eq′
+
+  comm-Recv : ∀ {α α′ Q} → comm α ≡ comm α′ → Recv α Q → Recv α′ Q
+  comm-Recv {α} {α′} {Q} ceq (P , c , eq) with comm-ev {α} {α′} {Q} ceq eq
+  ... | c′ , eq′ = P , c′ , eq′
+
+  ⋄ᵇ-sym : ∀ {α β} → α ⋄ᵇ β → β ⋄ᵇ α
+  ⋄ᵇ-sym (α≢β , rα , rβ) = (λ eq → α≢β (sym eq)) , rβ , rα
+
+  -- `_⋄ᵇ_` sees only who sends and who receives, and that the actions
+  -- differ.
+  ⋄ᵇ-comm : ∀ {α β β′} → comm β′ ≡ comm β → β′ ≢ α → α ⋄ᵇ β → α ⋄ᵇ β′
+  ⋄ᵇ-comm {α} {β} {β′} ceq β′≢α (_ , rα , rβ) =
+    (λ eq → β′≢α (sym eq))
+    , (λ Q rQ Q∈β′ → rα Q rQ (comm-∈α {β′} {β} {Q} ceq Q∈β′))
+    , (λ Q rQ → rβ Q (comm-Recv {β′} {β} {Q} ceq rQ))

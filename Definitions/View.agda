@@ -77,8 +77,21 @@ module Definitions.View {N : ℕ} (B : BTheory N) where
         → G″ -< α >-> G′
         → G -< α >->ᵛ G′
 
+    infix 4 _∥ᵛ_
+
+    -- Concurrent in `B`, and not both involving `Ps`: the roles of `Ps`
+    -- are one process, whose own steps may enable each other.
+    _∥ᵛ_ : Action → Action → Set
+    α ∥ᵛ β = α ∥ β × ¬ (Ps ∈αˢ α × Ps ∈αˢ β)
+
+    ∥⊆⋄ᵛ : ∀ {α β} → α ∥ᵛ β → α ⋄ β
+    ∥⊆⋄ᵛ (c , _) = ∥⊆⋄ c
+
+    -- Its independence is `B`'s.
     view : BTheory N
-    view = record { Behav = Behav ; _-<_>->_ = _-<_>->ᵛ_ }
+    view = record
+      { Behav = Behav ; _-<_>->_ = _-<_>->ᵛ_ ; _∥_ = _∥ᵛ_
+      ; _⋄_ = _⋄_ ; ∥⊆⋄ = ∥⊆⋄ᵛ }
 
     -- A view step is a step of `B` with the same label.
     balanced/view : Balanced B → Balanced view
@@ -117,7 +130,9 @@ module Definitions.View {N : ℕ} (B : BTheory N) where
       ¬ Hidden α × ∃[ G₁ ] Star τ⟨ α ⟩ G G₁ × G₁ -< α >-> G″
 
     global : BTheory N
-    global = record { Behav = Behav ; _-<_>->_ = _-<_>->ᵍ_ }
+    global = record
+      { Behav = Behav ; _-<_>->_ = _-<_>->ᵍ_ ; _∥_ = _∥_
+      ; _⋄_ = _⋄_ ; ∥⊆⋄ = ∥⊆⋄ }
 
     -- Runs of the global view.
     infix 4 _-[_]->ᵍ_

@@ -25,13 +25,15 @@ import Safety.Progress as Prog
 import Safety.Termination as Term
 
 module Safety
-  {N : ℕ} {B : BTheory N} (wb : WellBehaved B) (sync : Synchronous B) where
+  {N : ℕ} {B : BTheory N} (wb : WellBehaved B) (sync : Synchronous B)
+  (basic : Basic B) where
 
 open BTheory B
 open import Definitions.Proc N using (Assignment; module Over; singletons; _◂_; msg; τ)
-open import Definitions.View B using (view; _-<_>->ᵛ_)
+open import Definitions.View B
+  using (view; _-<_>->ᵛ_; _∥ᵛ_; ∥⊆⋄ᵛ)
 open import Definitions.View B public using (module Global)
-open import Definitions.View.Lemmas B wb sync using (singleton⇒; singleton⇐)
+open import Definitions.View.Lemmas B wb sync basic using (singleton⇒; singleton⇐)
 
 open Sessions B public using (⊢ᵛ[_]_∶_; ⊢s[_]_∶_)
 
@@ -46,11 +48,15 @@ module _ {K : ℕ} (Ρ : Assignment K) where
     wbs _ ts j = proj₁ (ts j)
 
     -- `Safety/` is proved over `⊢a`; this converts.
-    lower : ∀ M {G} (ts : ⊢s[ Ρ ] M ∶ G) → Pres.Typed.⊢ᴸ_∶_ wb sync Ρ (wbs M ts) M G
+    lower :
+      ∀ M {G} (ts : ⊢s[ Ρ ] M ∶ G)
+      → Pres.Typed.⊢ᴸ_∶_ wb sync basic Ρ (wbs M ts) M G
     lower M ts j =
-      AlgNorm.td⇒at (wbs M ts j) (Pres.balL wb sync Ρ j) (proj₂ (ts j))
+      AlgNorm.td⇒at (wbs M ts j) (Basic.basic-⋄ basic)
+        (Pres.balL wb sync basic Ρ j) (proj₂ (ts j))
 
-    raise : ∀ {wbL} M {G} → Pres.Typed.⊢ᴸ_∶_ wb sync Ρ wbL M G → ⊢s[ Ρ ] M ∶ G
+    raise :
+      ∀ {wbL} M {G} → Pres.Typed.⊢ᴸ_∶_ wb sync basic Ρ wbL M G → ⊢s[ Ρ ] M ∶ G
     raise {wbL} _ t j = wbL j , AlgDeclarative.at⇒typing (wbL j) (t j)
 
   preservation :
@@ -58,31 +64,33 @@ module _ {K : ℕ} (Ρ : Assignment K) where
     → ∃[ G′ ] G -< α >->ᵍ G′ × ⊢s[ Ρ ] M′ ∶ G′
   preservation {M} {M′} ts st =
     let G′ , gv , t′ =
-          Pres.Typed.Exists.preservation/comm wb sync Ρ (wbs M ts) (lower M ts) st
+          Pres.Typed.Exists.preservation/comm wb sync basic Ρ
+            (wbs M ts) (lower M ts) st
     in G′ , gv , raise M′ t′
 
   preservation/τ : ∀ {M M′ G} → ⊢s[ Ρ ] M ∶ G → M [ τ ]⇒ M′ → ⊢s[ Ρ ] M′ ∶ G
   preservation/τ {M} {M′} ts st =
-    raise M′ (Pres.Typed.preservation/τ wb sync Ρ (wbs M ts) (lower M ts) st)
+    raise M′ (Pres.Typed.preservation/τ wb sync basic Ρ (wbs M ts) (lower M ts) st)
 
   progress : ∀ {M G} → ⊢s[ Ρ ] M ∶ G → done M ⊎ ∃[ α ] ∃[ M′ ] M [ α ]⇒ M′
-  progress {M} ts = Prog.progress wb sync Ρ (wbs M ts) (lower M ts)
+  progress {M} ts = Prog.progress wb sync basic Ρ (wbs M ts) (lower M ts)
 
   progress/eventual :
     ∀ {M G} → ⊢s[ Ρ ] M ∶ G
     → ∃[ M′ ] ((M τ⇒ M′ × finished M′)
              ⊎ (∃[ M″ ] ∃[ α ] M τ⇒ M″ × M″ [ msg α ]⇒ M′))
   progress/eventual {M} ts =
-    Prog.progress/eventual wb sync Ρ (wbs M ts) (lower M ts)
+    Prog.progress/eventual wb sync basic Ρ (wbs M ts) (lower M ts)
 
   no-infinite-τ-reductions : ∀ M {G} → ⊢s[ Ρ ] M ∶ G → M ⇒∞ → ⊥
   no-infinite-τ-reductions M ts =
-    Term.no-infinite-τ-reductions wb sync Ρ (wbs M ts) M (lower M ts)
+    Term.no-infinite-τ-reductions wb sync basic Ρ (wbs M ts) M (lower M ts)
 
   private
     preservation/τ* : ∀ {M M′ G} → ⊢s[ Ρ ] M ∶ G → M τ⇒ M′ → ⊢s[ Ρ ] M′ ∶ G
     preservation/τ* {M} {M′} ts r =
-      raise M′ (Pres.Typed.preservation/τ* wb sync Ρ (wbs M ts) (lower M ts) r)
+      raise M′
+        (Pres.Typed.preservation/τ* wb sync basic Ρ (wbs M ts) (lower M ts) r)
 
   -- Preservation along a run.
   replay :
@@ -136,4 +144,6 @@ singleton/⊢s {M} {G} td P =
     (sym (roles/singletons P))
     (T.wb⇒ wb , T.Typing.typing⇒ wb (T.wb⇒ wb) (td P))
   where
-    module T = Transfer _-<_>->_ (_-<_>->ᵛ_ ⁅ P ⁆) singleton⇒ singleton⇐
+    module T =
+      Transfer _-<_>->_ (_-<_>->ᵛ_ ⁅ P ⁆) _∥_ (_∥ᵛ_ ⁅ P ⁆) _⋄_
+        ∥⊆⋄ (∥⊆⋄ᵛ ⁅ P ⁆) singleton⇒ singleton⇐
